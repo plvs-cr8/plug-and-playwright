@@ -1,0 +1,31 @@
+{
+  "name": "plug-and-playwright",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Given/When/Then browser testing server with a REST API, an MCP server and a web UI, running on Playwright",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "demo": "node src/server.ts --demo",
+    "mcp": "node src/mcp-stdio.ts",
+    "key": "node src/create-key.ts",
+    "browsers": "playwright install chromium",
+    "typecheck": "tsc",
+    "test": "node --test --test-force-exit --test-timeout=60000 \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "fastify": "^5.12.10",
+    "htm": "^3.1.1",
+    "playwright": "^1.66.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

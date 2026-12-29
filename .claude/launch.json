@@ -1,0 +1,1 @@
+{ "version": "0.0.1", "configurations": [ { "name": "plug-and-playwright-demo", "runtimeExecutable": "node", "runtimeArgs": ["src/server.ts", "--demo"], "port": 4400 } ] }
