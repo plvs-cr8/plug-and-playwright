@@ -91,7 +91,7 @@ export type StepVariable = z.infer<typeof stepVariableSchema>;
 
 export const stepUseSchema = z.strictObject({
   stepId: idOrName.describe('Step id, or its key such as "click"'),
-  keyword: z.enum(KEYWORDS).optional().describe('Overrides the keyword the step is shown with'),
+  keyword: z.enum(KEYWORDS).optional().describe('Any keyword works with any step; omit to use the usual one'),
   variables: z.array(stepVariableSchema).default([]).describe('Values for the step parameters, in order or by param name'),
 });
 export type StepUse = z.infer<typeof stepUseSchema>;
@@ -160,6 +160,18 @@ export const executeSchema = z.strictObject({
   wait: z.boolean().default(false).describe('Hold the response until the run has finished'),
 });
 export type ExecuteRequest = z.infer<typeof executeSchema>;
+
+export const inspectSchema = z.strictObject({
+  url: z.string().min(1).optional().describe('Page to open first: a full address, or a path when BASE_URL is defined'),
+  steps: z.array(stepUseSchema).max(100).default([]).describe('Steps to run before looking, such as signing in or opening a menu'),
+  variableSets: executeSchema.shape.variableSets, variables: executeSchema.shape.variables,
+  query: z.string().max(200).default('').describe('Only show things with all of these words in their role, name, text or attributes'),
+  includeHidden: z.boolean().default(false).describe('Also show things that are not visible yet, such as spinners and messages'),
+  limit: z.number().int().min(1).max(500).default(100).describe('At most this many controls, and this many pieces of content'),
+  screenshot: z.boolean().default(false),
+  options: runOptionsSchema.pick({ browser: true, headless: true, timeoutMs: true, viewport: true }).prefault({}),
+});
+export type InspectRequest = z.infer<typeof inspectSchema>;
 
 // ---------- records ----------
 

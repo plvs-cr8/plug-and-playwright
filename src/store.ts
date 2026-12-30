@@ -5,7 +5,7 @@ import { BUILTINS } from './library.ts';
 import { analyze, bind, Scope, type Analysis, type ScopeVar } from './scope.ts';
 import { envSecret, MASK, type SecretBox } from './secrets.ts';
 import {
-  AppError, parseTemplate, valueProblem,
+  AppError, KEYWORDS, parseTemplate, valueProblem,
   type customStepSchema, type StepDef, type StepUse, type StoredVariableInput, type Suite, type suiteSchema, type Test, type testSchema, type variableSetSchema, type VarType,
 } from './types.ts';
 
@@ -64,7 +64,8 @@ export class Store {
   }
   steps(query?: string): StepDef[] {
     const all = (this.db.prepare('SELECT * FROM steps ORDER BY id').all() as Row[]).map((r) => this.#step(r));
-    const words = query?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+    // Any keyword can go with any step, so one at the start says nothing about which step is meant.
+    const words = query?.toLowerCase().replace(new RegExp(`^\\s*(${KEYWORDS.join('|')})\\s+`, 'i'), '').split(/\s+/).filter(Boolean) ?? [];
     return all.filter((s) => words.every((w) => `${s.id} ${s.key} ${s.category} ${s.template} ${s.description}`.toLowerCase().includes(w)));
   }
   findStep = (ref: Ref): StepDef | undefined => {

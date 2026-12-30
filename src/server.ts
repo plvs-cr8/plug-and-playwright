@@ -12,12 +12,21 @@ import { createMcp } from './mcp.ts';
 import { AppError } from './types.ts';
 
 const SESSION_HOURS = 12;
+const LOCAL_ADMIN: Principal = { name: 'admin', role: 'admin' };
 const root = resolve(import.meta.dirname, '..');
 
-export function createServer(app: App) {
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
+/** True only for a browser on this computer talking to the server directly, not through a proxy. */
+function isLocal(req: FastifyRequest) {
+  const { host = '', forwarded, 'x-forwarded-for': via, 'x-forwarded-host': viaHost } = req.headers;
+  return LOCAL_HOSTS.includes(host.replace(/:\d+$/, '').replace(/^\[|\]$/g, '')) && /^(::ffff:)?127\.|^::1$/.test(req.socket.remoteAddress ?? '') && !forwarded && !via && !viaHost;
+}
+
+/** `localLogin` lets a browser on this computer sign in as admin / admin. Never turn it on for a shared server. */
+export function createServer(app: App, { localLogin = false } = {}) {
   const server = Fastify({ logger: false, bodyLimit: 2 * 1024 * 1024 });
   /** Browser sessions, held in memory. Each keeps its key, so revoking the key ends the session. */
-  const sessions = new Map<string, { token: string; expires: number }>();
+  const sessions = new Map<string, { token?: string; expires: number }>();
 
   const check = async (token: string): Promise<Principal | undefined> => {
     for (const a of app.authenticators) {
@@ -39,7 +48,7 @@ export function createServer(app: App) {
     if (s && s.expires > Date.now()) {
       // The cookie is sent by the browser on its own, so changes must come from this site's own pages.
       if (req.method !== 'GET' && (!req.headers.origin || new URL(req.headers.origin).host !== req.headers.host)) throw new AppError(403, 'This request came from another site');
-      const p = await check(s.token);
+      const p = s.token === undefined ? (isLocal(req) ? LOCAL_ADMIN : undefined) : await check(s.token);
       if (p) return p;
     }
     if (sid) sessions.delete(sid);
@@ -58,15 +67,18 @@ export function createServer(app: App) {
     });
   });
 
-  server.get('/api/health', () => ({ ok: true }));
+  server.get('/api/health', (req) => ({ ok: true, localLogin: localLogin && isLocal(req) }));
   server.get('/api/session', (req) => identify(req));
   server.post('/api/session', async (req, reply) => {
-    const token = (req.body as { key?: unknown } | undefined)?.key;
-    const p = typeof token === 'string' ? await check(token.trim()) : undefined;
-    if (!p) throw new AppError(401, 'This API key is not valid');
+    const { key, username, password } = (req.body ?? {}) as Record<string, unknown>;
+    const token = typeof key === 'string' ? key.trim() : undefined;
+    let p: Principal | undefined;
+    if (token !== undefined) p = await check(token);
+    else if (localLogin && isLocal(req) && username === 'admin' && password === 'admin') p = LOCAL_ADMIN;
+    if (!p) throw new AppError(401, token === undefined ? 'The username or password is wrong' : 'This API key is not valid');
     for (const [k, s] of sessions) if (s.expires < Date.now()) sessions.delete(k);
     const sid = randomBytes(32).toString('base64url');
-    sessions.set(sid, { token: (token as string).trim(), expires: Date.now() + SESSION_HOURS * 3_600_000 });
+    sessions.set(sid, { token, expires: Date.now() + SESSION_HOURS * 3_600_000 });
     const secure = process.env.GWT_SECURE_COOKIE === '1' ? '; Secure' : '';
     reply.header('set-cookie', `gwt_session=${sid}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_HOURS * 3600}${secure}`);
     return p;
@@ -98,17 +110,25 @@ export function createServer(app: App) {
 
   const preact = readFileSync(fileURLToPath(import.meta.resolve('htm/preact/standalone')));
   server.get('/vendor/preact.js', (_req, reply) => reply.type('text/javascript').send(preact));
+  // Public, because the sign-in page needs it too.
+  server.get('/design-tokens.active.css', (_req, reply) => reply.type('text/css').header('cache-control', 'no-cache').send(app.designTokens.css()));
   server.register(fastifyStatic, { root: resolve(root, 'public'), cacheControl: false });
   return server;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const demo = process.argv.includes('--demo');
+  const localLogin = process.argv.includes('--local');
   const port = Number(process.env.GWT_PORT ?? 4400);
   const host = process.env.GWT_HOST ?? '127.0.0.1';
+  if (localLogin && !LOCAL_HOSTS.includes(host)) {
+    console.error(`--local allows the admin / admin sign-in, so it cannot be used with GWT_HOST=${host}. Use npm start instead.`);
+    process.exit(1);
+  }
   const app = createApp(resolve(process.env.GWT_DATA_DIR ?? resolve(root, 'data')));
   app.runner.recover();
-  if (!app.keys.list().length) {
+  if (localLogin) console.log('\nLocal mode. Sign in with admin / admin.\n');
+  else if (!app.keys.list().length) {
     console.log(`\nFirst start. Your admin key, shown only once:\n\n  ${app.keys.create('First admin', 'admin').token}\n\nLost it? Run: npm run key\n`);
   }
   if (demo) {
@@ -117,7 +137,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     seedDemo(app.store, site.origin);
     console.log(`Demo site:  ${site.origin}`);
   }
-  const server = createServer(app);
+  const server = createServer(app, { localLogin });
   await server.listen({ port, host });
   console.log(`Web UI:     http://localhost:${port}\nREST API:   http://localhost:${port}/api (spec: /api/openapi.json)\nMCP server: http://localhost:${port}/mcp`);
   let closing = false;

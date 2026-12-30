@@ -1,4 +1,4 @@
-import { html, useState, useRef, useEffect, KEYWORDS, Phrase, pieces, TypeSelect, Value, ValueInput } from '/ui.js';
+import { html, useState, useRef, useEffect, KEYWORDS, Phrase, pieces, searchWords, TypeSelect, Value, ValueInput } from '/ui.js';
 
 const isRef = (v) => v && 'nameRef' in v;
 const filled = (v) => v && (isRef(v) ? v.nameRef : v.value !== '' || v.type === 'string');
@@ -7,7 +7,7 @@ function StepPicker({ defs, onPick, onClose }) {
   const [q, setQ] = useState('');
   const ref = useRef();
   useEffect(() => { ref.current.showModal(); }, []);
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = searchWords(q);
   const found = defs.filter((s) => words.every((w) => `${s.keyword} ${s.template} ${s.category} ${s.description} ${s.key}`.toLowerCase().includes(w)));
   const groups = [...new Set(found.map((s) => s.category))];
   return html`<dialog ref=${ref} onClose=${onClose} aria-label="Add a step" onClick=${(e) => e.target === ref.current && ref.current.close()}>

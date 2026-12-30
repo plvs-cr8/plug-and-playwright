@@ -9,7 +9,8 @@
   },
   "scripts": {
     "start": "node src/server.ts",
-    "demo": "node src/server.ts --demo",
+    "local": "node src/server.ts --local",
+    "demo": "node src/server.ts --demo --local",
     "mcp": "node src/mcp-stdio.ts",
     "key": "node src/create-key.ts",
     "browsers": "playwright install chromium",
@@ -22,6 +23,7 @@
     "fastify": "^5.12.10",
     "htm": "^3.1.1",
     "playwright": "^1.66.1",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

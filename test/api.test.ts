@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { DEMO_PASSWORD } from '../src/demo.ts';
+import { createServer } from '../src/server.ts';
 import { css, setup, step, str } from './helpers.ts';
 
 let t: Awaited<ReturnType<typeof setup>>;
@@ -159,4 +160,40 @@ test('the OpenAPI document describes execute', async () => {
   const spec = (await t.call('GET', '/api/openapi.json')).body;
   const schema = spec.paths['/api/execute'].post.requestBody.content['application/json'].schema;
   assert.ok(schema.properties.variableSets && schema.properties.suites, JSON.stringify(schema).slice(0, 300));
+});
+
+test('any keyword goes with any step', async () => {
+  const words = ['And', 'Given', 'When', 'Then', 'But'];
+  const steps = [step('navigate', str('/login')), ...words.slice(1).map(() => step('visible', css('#email')))].map((s, i) => ({ ...s, keyword: words[i] }));
+  const saved = await t.call('POST', '/api/tests', { name: 'Keywords', steps });
+  assert.deepEqual(saved.body.steps.map((s: { keyword: string }) => s.keyword), words);
+  const r = await t.call('POST', '/api/execute', { tests: ['Keywords'], variableSets: ['Corner Shop'], wait: true });
+  assert.equal(r.body.status, 'passed', r.text);
+  assert.deepEqual(r.body.tests[0].steps.map((s: { keyword: string }) => s.keyword), words);
+  assert.equal((await t.call('POST', '/api/execute', { test: [{ ...step('reload'), keyword: 'Maybe' }] })).status, 400);
+  assert.equal((await t.call('POST', '/api/steps', { key: 'and_step', keyword: 'And', template: 'I reload twice', steps: [step('reload'), step('reload')] })).body.keyword, 'And');
+  for (const w of words) assert.ok((await t.call('GET', `/api/steps?q=${w}%20I%20click%20on`)).body.some((s: { key: string }) => s.key === 'click'), w);
+});
+
+test('admin / admin works in local mode only, and only from this computer', async () => {
+  const good = { username: 'admin', password: 'admin' };
+  const login = (s: ReturnType<typeof createServer>, payload: object, headers: Record<string, string> = {}) =>
+    s.inject({ method: 'POST', url: '/api/session', payload, headers: { host: 'localhost:4400', ...headers } });
+  const normal = createServer(t.app);
+  const local = createServer(t.app, { localLogin: true });
+  assert.equal((await login(normal, good)).statusCode, 401);
+  assert.equal((await normal.inject('/api/health')).json().localLogin, false);
+  assert.equal((await login(local, { ...good, password: 'x' })).statusCode, 401);
+  assert.equal((await login(local, {})).statusCode, 401);
+  assert.equal((await login(local, good, { host: 'tests.example.com' })).statusCode, 401, 'another host name');
+  assert.equal((await login(local, good, { 'x-forwarded-for': '203.0.113.5' })).statusCode, 401, 'through a proxy');
+  const r = await login(local, good);
+  assert.equal(r.statusCode, 200, r.body);
+  const cookie = String(r.headers['set-cookie']).split(';')[0];
+  const keys = (host: string) => local.inject({ url: '/api/keys', headers: { cookie, host } });
+  assert.equal((await keys('localhost:4400')).statusCode, 200);
+  assert.equal((await keys('tests.example.com')).statusCode, 401);
+  assert.equal((await local.inject({ url: '/api/tests', headers: { host: 'localhost', authorization: 'Bearer admin:admin' } })).statusCode, 401, 'the API needs a key');
+  await normal.close();
+  await local.close();
 });

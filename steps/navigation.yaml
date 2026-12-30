@@ -1,0 +1,55 @@
+# Opening pages and moving between tabs, frames and window sizes.
+# See README.md in this folder for the format.
+
+category: Navigation
+
+steps:
+  - id: 101
+    key: navigate
+    step: Given I navigate to "<url>"
+    about: Opens a page. A path such as /login is added to the BASE_URL variable.
+
+  - id: 102
+    key: reload
+    step: When I reload the page
+    about: Reloads the current page.
+
+  - id: 103
+    key: go_back
+    step: When I go back
+    about: Browser back button.
+
+  - id: 104
+    key: go_forward
+    step: When I go forward
+    about: Browser forward button.
+
+  - id: 105
+    key: switch_tab
+    step: When I switch to tab "<number:number>"
+    about: Moves to another open tab; the first is 1. Waits for it to open.
+
+  - id: 106
+    key: enter_frame
+    step: When I switch to the frame "<frame:css>"
+    about: Later steps look inside this iframe.
+
+  - id: 107
+    key: leave_frame
+    step: When I switch back to the main page
+    about: Leaves any iframe.
+
+  - id: 108
+    key: set_viewport
+    step: Given the window is "<width:number>" by "<height:number>" pixels
+    about: Resizes the page, for responsive checks.
+
+  - id: 109
+    key: accept_dialog
+    step: Given I will accept the next dialog
+    about: Presses OK on the next alert or confirm. Put it before the step that opens it.
+
+  - id: 110
+    key: dismiss_dialog
+    step: Given I will dismiss the next dialog
+    about: Presses Cancel on the next confirm. Put it before the step that opens it.

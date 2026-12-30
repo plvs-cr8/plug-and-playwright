@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { BUILTINS, formatDate } from '../src/library.ts';
+import { BUILTINS, formatDate, loadSteps } from '../src/library.ts';
 import { analyze, resolve, Scope } from '../src/scope.ts';
 import { Redactor, SecretBox, totp } from '../src/secrets.ts';
 import { parseTemplate, resolveDate, valueProblem, type StepDef, type StepUse } from '../src/types.ts';
@@ -76,4 +79,28 @@ test('text from a page is never expanded, and a secret cannot join other text', 
   assert.equal(fill({ type: 'string', value: 'an {{X}} one' }).args.value.value, 'an inner one');
   assert.match(fill({ type: 'string', value: '{{PW}}' }).issues[0], /cannot place the secret/);
   assert.match(fill({ nameRef: 'LOOP' }).issues[0], /refers to itself/);
+});
+
+test('mistakes in the step files are explained', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gwt-steps-'));
+  try {
+    const broken = (from: string, to: string) => {
+      cpSync(join(import.meta.dirname, '../steps'), dir, { recursive: true });
+      const file = join(dir, 'login.yaml');
+      const text = readFileSync(file, 'utf8');
+      assert.ok(text.includes(from));
+      writeFileSync(file, text.replace(from, to));
+      return () => loadSteps(dir);
+    };
+    assert.equal(broken('id: 301', 'id: 301')().size, BUILTINS.size);
+    assert.equal(broken('step: Given I am', 'step: And I am')().get(304)?.keyword, 'And');
+    assert.throws(broken('key: logged_in', 'key: loged_in'), /steps\/login\.yaml: "loged_in" has no action/);
+    assert.throws(broken('id: 302', 'id: 301'), /id 301 is used twice/);
+    assert.throws(broken('<password:secret>', '<password:secrt>'), /"login": Parameter "password" has unknown type "secrt"/);
+    assert.throws(broken('step: Given I am', 'step: I am'), /must begin with Given, When, Then, And, But/);
+    assert.throws(broken('key: clear_session', 'key: login'), /"login" is used twice/);
+    broken('id: 301', 'id: 301');
+    rmSync(join(dir, 'capture.yaml'));
+    assert.throws(() => loadSteps(dir), /describes: remember, screenshot/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

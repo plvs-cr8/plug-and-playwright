@@ -1,0 +1,15 @@
+# Keeping something from the page for later.
+# See README.md in this folder for the format.
+
+category: Capture
+
+steps:
+  - id: 601
+    key: remember
+    step: When I remember the text of "<target:css>" as "<name>"
+    about: "Saves what the page shows, for example an order number. Later steps use it as #name."
+
+  - id: 602
+    key: screenshot
+    step: Then I take a screenshot
+    about: Adds a picture of the page to the results. Fields holding secrets are covered.

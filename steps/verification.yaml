@@ -1,0 +1,135 @@
+# Checking what the page shows. Checks retry until they pass or time runs out.
+# See README.md in this folder for the format.
+
+category: Verification
+
+steps:
+  - id: 501
+    key: text_is
+    step: Then I can see "<target:css>" is "<expected:string|number|date>"
+    about: Compares the whole visible text or field value. A number ignores currency signs and commas.
+
+  - id: 502
+    key: text_is_not
+    step: Then I can see "<target:css>" is not "<unexpected:string|number|date>"
+    about: The text differs from this.
+
+  - id: 503
+    key: text_contains
+    step: Then I can see "<target:css>" contains "<text:string|number|date>"
+    about: The text includes this.
+
+  - id: 504
+    key: text_matches
+    step: Then I can see "<target:css>" matches the pattern "<pattern>"
+    about: Uses a JavaScript regular expression.
+
+  - id: 505
+    key: date_is
+    step: Then I can see "<target:css>" is the date "<date:date>" written as "<format>"
+    about: "Format tokens: YYYY YY MMMM MMM MM M DD D dddd ddd, for example D MMM YYYY."
+
+  - id: 506
+    key: number_above
+    step: Then I can see "<target:css>" is more than "<number:number>"
+    about: Compares as numbers.
+
+  - id: 507
+    key: number_below
+    step: Then I can see "<target:css>" is less than "<number:number>"
+    about: Compares as numbers.
+
+  - id: 508
+    key: visible
+    step: Then I can see "<target:css>"
+    about: The element is visible.
+
+  - id: 509
+    key: not_visible
+    step: Then I cannot see "<target:css>"
+    about: The element is hidden or missing.
+
+  - id: 510
+    key: count_is
+    step: Then there are "<count:number>" of "<target:css>"
+    about: Counts matching elements.
+
+  - id: 511
+    key: enabled
+    step: Then "<target:css>" is enabled
+    about: The control can be used.
+
+  - id: 512
+    key: disabled
+    step: Then "<target:css>" is disabled
+    about: The control cannot be used.
+
+  - id: 513
+    key: checked
+    step: Then "<target:css>" is ticked
+    about: A checkbox or radio button is on.
+
+  - id: 514
+    key: not_checked
+    step: Then "<target:css>" is not ticked
+    about: A checkbox or radio button is off.
+
+  - id: 515
+    key: focused
+    step: Then "<target:css>" has focus
+    about: Keyboard input would go to this element.
+
+  - id: 516
+    key: attribute_is
+    step: Then the "<attribute>" of "<target:css>" is "<expected:string|number|date>"
+    about: Checks an HTML attribute such as href.
+
+  - id: 517
+    key: color_is
+    step: Then the "<property>" of "<target:css>" is the color "<color:color>"
+    about: Checks color, background-color, border-top-color and so on. Any notation works.
+
+  - id: 518
+    key: style_is
+    step: Then the style "<property>" of "<target:css>" is "<expected:string|number>"
+    about: Checks a computed CSS value, for example font-size is 16px.
+
+  - id: 519
+    key: url_is
+    step: Then the address is "<url>"
+    about: Compares the full address.
+
+  - id: 520
+    key: url_contains
+    step: Then the address contains "<text>"
+    about: Checks part of the address.
+
+  - id: 521
+    key: title_is
+    step: Then the page title is "<title>"
+    about: Compares the tab title.
+
+  - id: 522
+    key: page_contains
+    step: Then the page shows the text "<text:string|number|date>"
+    about: Visible text anywhere on the page.
+
+  - id: 523
+    key: page_lacks
+    step: Then the page does not show the text "<text:string|number|date>"
+    about: This text is not visible anywhere.
+
+  - id: 524
+    key: dialog_said
+    step: Then the last dialog said "<text>"
+    about: Checks the message of an alert or confirm.
+
+  - id: 525
+    key: downloads
+    step: Then clicking "<target:css>" downloads a file named "<filename>"
+    about: Clicks and checks the suggested file name.
+
+  - id: 526
+    key: no_console_errors
+    step: Then the browser console has no errors
+    about: No errors were logged or thrown since the test began.

@@ -43,9 +43,38 @@ test('secrets stay out of the model, and tools follow the role', async () => {
   await c.close();
   const v = await connect(t.key('viewer'));
   const names = (await v.listTools()).tools.map((x) => x.name);
-  assert.ok(names.includes('list_tests') && !names.includes('execute') && !names.includes('save_test'));
+  assert.ok(names.includes('list_tests') && !names.includes('execute') && !names.includes('inspect_page') && !names.includes('save_test'));
   await v.close();
   await assert.rejects(connect('wrong'));
+});
+
+test('a test can be written from what inspect_page returns, without knowing any selectors', async () => {
+  const c = await connect(t.key('editor'));
+  const variableSets = ['Corner Shop'];
+  const look = async (steps: object[], args: object = {}) => {
+    const r = await call(c, 'inspect_page', { steps, variableSets, ...args });
+    assert.equal(r.error, false, r.text);
+    const page = r.json() as { controls: { role: string; name: string; css: string }[]; content: { name: string; css: string }[] };
+    return (name: string | RegExp) => css([...page.controls, ...page.content].find((f) => (typeof name === 'string' ? f.name === name : name.test(f.name)))?.css ?? assert.fail(`${name} was not found`));
+  };
+  const steps: object[] = [step('navigate', str('/login'))];
+  const login = await look(steps);
+  steps.push(step('login', { nameRef: 'USERNAME' }, { nameRef: 'PASSWORD' }, login('Email'), login('Password'), login('Sign in')));
+  const shop = await look(steps);
+  steps.push(step('text_is', shop(/^Watching/), str('Watching the world go by')), step('accept_dialog'), step('click', shop('Place order')));
+  const after = await look(steps, { query: 'order' });
+  steps.push(step('remember', after(/^A-\d+$/), str('ORDER')), step('fill', { nameRef: 'ORDER' }, after('Find order')));
+  const found = await look(steps);
+  steps.push(step('text_is', found('Found it'), str('Found it')));
+  assert.equal((await call(c, 'save_test', { test: { name: 'Written by inspection', steps, suites: ['Smoke'] } })).error, false);
+  const ran = (await call(c, 'execute', { tests: ['Written by inspection'], variableSets })).json();
+  assert.equal(ran.status, 'passed', JSON.stringify(ran, null, 1));
+
+  const shot = await c.callTool({ name: 'inspect_page', arguments: { url: '/login', variableSets, screenshot: true } }) as { content: { type: string; text?: string }[] };
+  assert.deepEqual(shot.content.map((x) => x.type), ['text', 'image']);
+  assert.ok(!shot.content[0].text!.includes('"image"'));
+  assert.match((await call(c, 'inspect_page', { steps: [step('fill', { type: 'secret', value: 'x' }, css('#a'))] })).text, /cannot be sent through MCP/);
+  await c.close();
 });
 
 test('stdio', async () => {

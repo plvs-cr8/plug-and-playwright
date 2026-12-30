@@ -1,0 +1,50 @@
+# Pausing until the page reaches a condition.
+# See README.md in this folder for the format.
+
+category: Waiting
+
+steps:
+  - id: 401
+    key: wait_visible
+    step: When I wait until "<target:css>" appears
+    about: Waits for an element to be visible.
+
+  - id: 402
+    key: wait_hidden
+    step: When I wait until "<target:css>" disappears
+    about: Good for spinners and overlays.
+
+  - id: 403
+    key: wait_text
+    step: When I wait until "<target:css>" contains "<text:string|number|date>"
+    about: Waits for text to show up in an element.
+
+  - id: 404
+    key: wait_enabled
+    step: When I wait until "<target:css>" is enabled
+    about: Waits for a control to become usable.
+
+  - id: 405
+    key: wait_count
+    step: When I wait until there are "<count:number>" of "<target:css>"
+    about: Waits for a list to reach a size.
+
+  - id: 406
+    key: wait_url
+    step: When I wait until the address contains "<text>"
+    about: Waits for a redirect.
+
+  - id: 407
+    key: wait_idle
+    step: When I wait until the network is quiet
+    about: No requests for half a second. Pages that poll never go quiet.
+
+  - id: 408
+    key: click_wait_response
+    step: When I click on "<target:css>" and wait for a response from "<address>"
+    about: Clicks, then waits for a request whose address contains this text.
+
+  - id: 409
+    key: wait_seconds
+    step: When I wait "<seconds:number>" seconds
+    about: A fixed pause, at most 120. Prefer waiting for a condition.
