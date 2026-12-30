@@ -13,6 +13,7 @@ import { startSampleSite } from '../src/sample.ts';
 import { createServer } from '../src/server.ts';
 import { readElsewhere, readPhrase, readSelfTest, readVariables, seedSelfTest, SUITE } from '../src/self-test.ts';
 import { executeSchema, type Run, type StepUse } from '../src/types.ts';
+import { picturePath } from './helpers.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'gwt-self-'));
 let app: App;
@@ -40,10 +41,8 @@ test('the whole suite passes', { timeout: 240_000 }, async () => {
   const failures = run.tests.filter((t) => t.status !== 'passed').map((t) => {
     const i = t.steps.findIndex((s) => s.status === 'failed');
     const s = t.steps[i];
-    if (s?.screenshot && process.env.GWT_SELF_TEST_PICTURES) {
-      mkdirSync(process.env.GWT_SELF_TEST_PICTURES, { recursive: true });
-      copyFileSync(app.runner.screenshotPath(run!.id, s.screenshot), join(process.env.GWT_SELF_TEST_PICTURES, `${t.name.replace(/\W+/g, '-')}.png`));
-    }
+    const picture = s?.screenshot && picturePath(t.name);
+    if (picture) copyFileSync(app.runner.screenshotPath(run!.id, s.screenshot!), picture);
     return `${t.name}\n  step ${i + 1}: ${s?.keyword} ${s?.text.slice(0, 200)}\n  ${s?.error}`;
   });
   assert.equal(failures.length, 0, `\n${failures.join('\n')}\n${run.error ?? ''}`);

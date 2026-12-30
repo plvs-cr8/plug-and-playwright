@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import { chromium, type Browser } from 'playwright';
 import { DEMO_PASSWORD } from '../src/demo.ts';
 import type { Found } from '../src/inspect.ts';
-import { css, setup, step, str } from './helpers.ts';
+import { css, pictureFailures, setup, step, str } from './helpers.ts';
 
 const AWKWARD = `<!doctype html><title>Awkward</title><style>[hidden]{display:none}</style>
 <label>Say "hi" <input aria-label='Say "hi"'></label><label for=q>Search</label><input id=q value="old search"><label>Pin <input type=password value=hunter2></label>
@@ -29,6 +29,7 @@ before(async () => {
   browser = await chromium.launch();
 });
 after(async () => { await browser?.close(); site?.close(); site?.closeAllConnections(); await t.close(); });
+pictureFailures(() => browser);
 const inspect = (body: object, token?: string) => t.call('POST', '/api/inspect', body, token);
 const named = (list: Found[], name: string) => list.find((f) => f.name === name) ?? assert.fail(`${name} is not in ${list.map((f) => f.name).join(' | ')}`);
 
