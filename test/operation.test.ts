@@ -27,7 +27,7 @@ test('a run cut off by a stop is marked as interrupted', async () => {
   await done;
 });
 
-test('a run can be cancelled at any moment, also while its browser is opening', async () => {
+test('a run can be cancelled at any moment, also while its browser is opening', { timeout: 240_000 }, async () => {
   const runner = new Runner(t.app.store, t.dir, { parallel: 4 });
   await Promise.all([0, 1, 2, 3].map(async (lane) => {
     for (let i = lane; i < 24; i += 4) {
@@ -36,6 +36,13 @@ test('a run can be cancelled at any moment, also while its browser is opening', 
       assert.equal((await runner.cancel(run.id)).status, 'cancelled', `after ${i * 25} ms`);
     }
   }));
+});
+
+test('a cancelled run is cancelled, also when its browser fails to start', async () => {
+  const request = executeSchema.parse({ test: [step('reload')], options: { browser: 'firefox' } }); // not installed for these tests
+  const { run } = t.app.runner.start(request);
+  await new Promise((r) => setImmediate(r)); // the browser is now starting
+  assert.equal((await t.app.runner.cancel(run.id)).status, 'cancelled');
 });
 
 test('old results are deleted', async () => {

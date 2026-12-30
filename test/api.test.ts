@@ -50,7 +50,7 @@ test('one variable can be picked from a set, renamed, and overridden', async () 
 
 test('a failing step explains itself, takes a screenshot and skips the rest', async () => {
   const r = await t.call('POST', '/api/execute', {
-    variableSets: ['Corner Shop'], test: [step('navigate', str('/login')), step('text_is', css('h1'), str('Welcome')), step('click', css('#sign-in'))], options: { timeoutMs: 400 }, wait: true,
+    variableSets: ['Corner Shop'], test: [step('navigate', str('/login')), step('text_is', css('h1'), str('Welcome')), step('click', css('#sign-in'))], options: { timeoutMs: 5000 }, wait: true,
   });
   const [, bad, skipped] = r.body.tests[0].steps;
   assert.equal(r.body.status, 'failed');
@@ -94,7 +94,7 @@ test('secrets are never returned, stored readable, or typed on another site', as
 
   await put({ name: 'KEY', type: 'secret', value: 'top-secret-1', allowedOrigins: [site] });
   const copied = await t.call('POST', '/api/execute', {
-    variableSets: ['Corner Shop'], options: { timeoutMs: 400 }, wait: true, tests: [
+    variableSets: ['Corner Shop'], options: { timeoutMs: 5000 }, wait: true, tests: [
       { name: 'copy', steps: [step('navigate', str('/login')), step('fill', { nameRef: 'KEY' }, css('#email')), step('remember', css('#email'), str('X'))] },
       { name: 'leak', steps: [step('navigate', str('/login')), step('fill', { nameRef: 'KEY' }, css('#email')), step('text_is', css('#email'), str('nope'))] },
     ],

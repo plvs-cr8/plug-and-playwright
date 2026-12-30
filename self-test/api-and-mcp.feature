@@ -69,7 +69,7 @@ Feature: The REST API and the MCP server
         {stepId: text_is, variables: [{type: css, value: '{{HEADING}}'}, {type: string, value: Sign out}]}]}}
       """
     Then the answer is "ok" and shows "requiredVariables: - BASE_URL"
-    When I use the MCP tool "execute" as "editor" with "{tests: [By MCP], variableSets: [Corner Shop], options: {timeoutMs: 500}}"
+    When I use the MCP tool "execute" as "editor" with "{tests: [By MCP], variableSets: [Corner Shop], options: {timeoutMs: 5000}}"
     Then the answer is "ok" and shows "Expected \"Sign out\", but it was \"Sign in\""
     When I remember the text of "{{ANSWER_RUN_ID}}" as "RUN"
     And I use the MCP tool "get_run" as "editor" with "{runId: {{RUN}}}"

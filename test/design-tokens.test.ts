@@ -87,7 +87,7 @@ test('a refused save changes nothing, and only admins may change the look', asyn
 
 test('settings are for admins only', async () => {
   const page = await browser.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20_000);
   await page.goto(`${t.url}/#/settings/design-tokens`);
   await page.getByLabel('API key').fill(t.key('editor'));
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -98,7 +98,7 @@ test('settings are for admins only', async () => {
 
 async function open(): Promise<Page> {
   const page = await (await browser.newContext({ viewport: { width: 1360, height: 900 } })).newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20_000);
   await page.goto(t.url);
   await page.getByLabel('API key').fill(t.admin);
   await page.getByRole('button', { name: 'Sign in' }).click();

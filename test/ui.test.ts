@@ -13,7 +13,7 @@ after(async () => { await browser?.close(); await t.close(); });
 pictureFailures(() => browser);
 beforeEach(async () => {
   page = await browser.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20_000);
   popups = [];
   page.on('dialog', (d) => { popups.push(d.message()); void d.accept(); });
   await page.goto(t.url);

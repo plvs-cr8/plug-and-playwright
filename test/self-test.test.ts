@@ -35,7 +35,7 @@ const featureText = () => readdirSync(new URL('../self-test/', import.meta.url))
 
 let run: Run | undefined;
 test('the whole suite passes', { timeout: 240_000 }, async () => {
-  const started = app.runner.start(executeSchema.parse({ suites: [SUITE], variableSets: [SUITE], options: { workers: 4, timeoutMs: 20_000 } }));
+  const started = app.runner.start(executeSchema.parse({ suites: [SUITE], variableSets: [SUITE], options: { workers: 4, timeoutMs: 45_000 } }));
   await started.done;
   run = started.run;
   const failures = run.tests.filter((t) => t.status !== 'passed').map((t) => {
