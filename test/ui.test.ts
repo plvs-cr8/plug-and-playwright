@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
-import { setup } from './helpers.ts';
+import { pictureFailures, setup } from './helpers.ts';
 
 let t: Awaited<ReturnType<typeof setup>>;
 let browser: Browser;
@@ -10,6 +10,7 @@ let page: Page;
 let popups: string[];
 before(async () => { t = await setup(); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); await t.close(); });
+pictureFailures(() => browser);
 beforeEach(async () => {
   page = await browser.newPage();
   page.setDefaultTimeout(5000);

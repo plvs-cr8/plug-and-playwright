@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
-import { setup } from './helpers.ts';
+import { pictureFailures, setup } from './helpers.ts';
 
 const docs = new URL('../docs/', import.meta.url);
 type Requirement = { id: string; title: string; detail: string };
@@ -16,6 +16,7 @@ let t: Awaited<ReturnType<typeof setup>>;
 let browser: Browser;
 before(async () => { t = await setup(); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); await t.close(); });
+pictureFailures(() => browser);
 const shots = process.env.GWT_SHOTS;
 
 test('every requirement has a title, a detail and its own id from its category', () => {
@@ -73,5 +74,6 @@ test('the document shows the same file from a web server, and asks for it from a
     await page.getByLabel('requirements.json').setInputFiles(fileURLToPath(new URL('requirements.json', docs)));
     await page.getByText(`${all.length} requirements`, { exact: true }).waitFor();
     assert.deepEqual(errors, []);
-  } finally { await page.close(); site.close(); }
+    await page.close();
+  } finally { site.close(); }
 });

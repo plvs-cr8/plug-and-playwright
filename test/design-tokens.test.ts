@@ -5,7 +5,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { diff, flatten } from '../src/design-tokens/design-tokens.ts';
 import { DEFAULTS, properties, readTokens } from '../src/design-tokens/stylesheet.ts';
 import { readFileSync } from 'node:fs';
-import { setup } from './helpers.ts';
+import { pictureFailures, setup } from './helpers.ts';
 
 const L = '/api/design-tokens/libraries';
 const HOME = `${L}/plug-and-playwright`;
@@ -13,6 +13,7 @@ let t: Awaited<ReturnType<typeof setup>>;
 let browser: Browser;
 before(async () => { t = await setup(); browser = await chromium.launch(); });
 after(async () => { await browser?.close(); await t.close(); });
+pictureFailures(() => browser);
 const css = async () => (await fetch(`${t.url}/design-tokens.active.css`)).text(); // no sign-in needed
 
 test('documents: inherited types, aliases and composite values', () => {
@@ -165,6 +166,8 @@ test('the page adds, renames, deletes and imports', async () => {
   if (shots) await page.screenshot({ path: `${shots}/dt-import.png` });
   await page.getByRole('button', { name: 'Create version' }).click();
   await page.getByRole('link', { name: /v2 · From a file in use/ }).waitFor();
+  // The new version is listed a moment before its page, with the button, has loaded.
+  await page.locator('.dt-main .head .primary').waitFor();
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.primary')!).borderRadius === '0px');
   await page.getByRole('tab', { name: 'Versions' }).click();
   await page.getByRole('button', { name: 'Use v1' }).click();
