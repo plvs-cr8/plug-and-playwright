@@ -1,13 +1,14 @@
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { App } from './app.ts';
 import { requireRole, type Principal } from './auth.ts';
 import {
-  AppError, customStepSchema, executeSchema, ROLES, storedVariableSchema, suiteSchema, testSchema, variableSetSchema, type Role,
+  AppError, customStepSchema, executeSchema, inspectSchema, ROLES, storedVariableSchema, suiteSchema, testSchema, variableSetSchema, type Role,
 } from './types.ts';
 
-type Ctx = { params: Record<string, string>; query: Record<string, string | undefined>; body: any; reply: FastifyReply };
+type Ctx = { params: Record<string, string>; query: Record<string, string | undefined>; body: any; reply: FastifyReply; who: Principal };
 type Route = {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: string; role: Role; summary: string; body?: z.ZodType; status?: number;
   query?: Record<string, string>; handler: (c: Ctx) => unknown;
@@ -19,7 +20,14 @@ const executeBody = z.preprocess(
   (b) => (b && typeof b === 'object' && 'execute' in b && Object.keys(b).length === 1 ? b.execute : b), executeSchema,
 );
 
-export function routes({ store, runner, keys }: App): Route[] {
+const tokenDocument = z.record(z.string(), z.unknown()).describe('Design tokens in the DTCG format');
+const details = { title: z.string().trim().max(200).optional(), description: z.string().trim().max(2000).optional() };
+const libraryId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/, 'use up to 64 lower case letters, digits, - and _, starting with a letter or digit');
+const compareRef = z.string().describe('library@version, such as brand@v2; leave out the version for the latest');
+
+const REQUIREMENTS = resolve(import.meta.dirname, '../docs/requirements.json');
+
+export function routes({ store, designTokens, runner, keys }: App): Route[] {
   const crud = (path: string, noun: string, schema: z.ZodType, f: { list: () => unknown; get: (r: string) => unknown; save: (b: any, r?: string) => unknown; del: (r: string) => unknown }): Route[] => [
     { method: 'GET', path, role: 'viewer', summary: `List ${noun}s`, handler: f.list },
     { method: 'POST', path, role: 'editor', summary: `Create a ${noun}`, body: schema, status: 201, handler: (c) => f.save(c.body) },
@@ -27,6 +35,8 @@ export function routes({ store, runner, keys }: App): Route[] {
     { method: 'PUT', path: `${path}/:ref`, role: 'editor', summary: `Replace a ${noun}`, body: schema, handler: (c) => f.save(c.body, c.params.ref) },
     { method: 'DELETE', path: `${path}/:ref`, role: 'editor', summary: `Delete a ${noun}`, handler: (c) => f.del(c.params.ref) },
   ];
+  const LIBRARIES = '/api/design-tokens/libraries';
+  const VERSION = `${LIBRARIES}/:library/versions/:version`;
   return [
     { method: 'GET', path: '/api/steps', role: 'viewer', summary: 'List the steps tests are made of', query: { q: 'Words to search for' }, handler: (c) => store.steps(c.query.q) },
     ...crud('/api/steps', 'step', customStepSchema, { list: () => store.steps(), get: (r) => store.step(r), save: (b, r) => store.saveStep(b, r), del: (r) => store.deleteStep(r) }).slice(1),
@@ -45,12 +55,37 @@ export function routes({ store, runner, keys }: App): Route[] {
         return runner.get(run.id);
       },
     },
+    { method: 'POST', path: '/api/inspect', role: 'runner', summary: 'Open a page and list its controls and text, with a selector for each', body: inspectSchema, handler: (c) => runner.inspect(c.body) },
     { method: 'GET', path: '/api/runs', role: 'viewer', summary: 'List recent runs, newest first', query: { limit: 'At most this many, up to 200' }, handler: (c) => runner.list(Math.min(200, Math.max(1, Math.trunc(Number(c.query.limit)) || 50))) },
     { method: 'GET', path: '/api/runs/:id', role: 'viewer', summary: 'Get a run with every step result', handler: (c) => runner.get(c.params.id) },
     { method: 'POST', path: '/api/runs/:id/cancel', role: 'runner', summary: 'Stop a run', handler: (c) => runner.cancel(c.params.id) },
     {
       method: 'GET', path: '/api/runs/:id/screenshots/:file', role: 'viewer', summary: 'Get a screenshot (PNG)',
       handler: async (c) => { const png = await readFile(runner.screenshotPath(c.params.id, c.params.file)); c.reply.type('image/png').header('cache-control', 'private, max-age=86400'); return png; },
+    },
+    { method: 'GET', path: LIBRARIES, role: 'viewer', summary: 'List the design token libraries, their versions and the one in use', handler: designTokens.libraries },
+    { method: 'POST', path: LIBRARIES, role: 'admin', summary: 'Create a design token library, empty or from a DTCG document', body: z.strictObject({ id: libraryId, ...details, tokens: tokenDocument.optional() }), status: 201, handler: (c) => designTokens.createLibrary(c.body, c.who.name) },
+    { method: 'PUT', path: `${LIBRARIES}/:library`, role: 'admin', summary: 'Change the title and description of a library', body: z.strictObject(details), handler: (c) => designTokens.updateLibrary(c.params.library, c.body) },
+    { method: 'DELETE', path: `${LIBRARIES}/:library`, role: 'admin', summary: 'Delete a library and its versions', handler: (c) => designTokens.deleteLibrary(c.params.library) },
+    { method: 'POST', path: `${LIBRARIES}/:library/versions`, role: 'admin', summary: 'Add a version: a copy of another one, or a DTCG document', body: z.strictObject({ from: z.string().optional(), ...details, tokens: tokenDocument.optional() }), status: 201, handler: (c) => designTokens.createVersion(c.params.library, c.body, c.who.name) },
+    { method: 'GET', path: VERSION, role: 'viewer', summary: 'Get a version (or "latest"): its document, and every token resolved', handler: (c) => designTokens.version(c.params.library, c.params.version) },
+    { method: 'PUT', path: VERSION, role: 'admin', summary: 'Save the tokens, title or description of a version', body: z.strictObject({ ...details, tokens: tokenDocument.optional() }), handler: (c) => designTokens.saveVersion(c.params.library, c.params.version, c.body, c.who.name) },
+    { method: 'DELETE', path: VERSION, role: 'admin', summary: 'Delete a version', handler: (c) => designTokens.deleteVersion(c.params.library, c.params.version) },
+    {
+      method: 'GET', path: `${VERSION}/file`, role: 'viewer', summary: 'Download a version as a DTCG file',
+      handler: (c) => {
+        const { library, version, tokens } = designTokens.version(c.params.library, c.params.version);
+        c.reply.header('content-disposition', `attachment; filename="${library.id}-${version.name}.tokens.json"`).type('application/json');
+        return `${JSON.stringify(tokens, null, 2)}\n`;
+      },
+    },
+    { method: 'POST', path: '/api/design-tokens/preview', role: 'viewer', summary: 'Check a DTCG document and see its values, without storing it', body: z.strictObject({ tokens: tokenDocument, from: compareRef.optional() }), handler: (c) => designTokens.preview(c.body.tokens, c.body.from) },
+    { method: 'POST', path: '/api/design-tokens/compare', role: 'viewer', summary: 'Compare two versions of any libraries', body: z.strictObject({ from: compareRef, to: compareRef }), handler: (c) => designTokens.compare(c.body.from, c.body.to) },
+    { method: 'GET', path: '/api/design-tokens/site', role: 'viewer', summary: 'Get the library and version the web interface uses', handler: designTokens.site },
+    { method: 'PUT', path: '/api/design-tokens/site', role: 'admin', summary: 'Choose the library and version the web interface uses', body: z.strictObject({ library: z.string(), version: z.string().default('latest') }), handler: (c) => designTokens.saveSite(c.body) },
+    {
+      method: 'GET', path: '/api/requirements', role: 'viewer', summary: 'Get what the platform must do, by category',
+      handler: async () => JSON.parse(await readFile(REQUIREMENTS, 'utf8').catch(() => { throw new AppError(404, 'The file docs/requirements.json is missing on the server'); })),
     },
     { method: 'GET', path: '/api/keys', role: 'admin', summary: 'List API keys (never the keys themselves)', handler: () => keys.list() },
     { method: 'POST', path: '/api/keys', role: 'admin', summary: 'Create an API key; it is shown only in this response', body: keySchema, status: 201, handler: (c) => keys.create(c.body.name, c.body.role) },
@@ -86,10 +121,11 @@ export function registerApi(server: FastifyInstance, app: App, identify: (r: Fas
     server.route({
       method: r.method, url: r.path,
       handler: async (req, reply) => {
-        requireRole(await identify(req), r.role);
+        const who = await identify(req);
+        requireRole(who, r.role);
         const body = r.body ? r.body.parse(req.body ?? {}) : undefined;
         reply.code(r.method === 'DELETE' ? 204 : r.status ?? 200);
-        const out = await r.handler({ params: req.params as Ctx['params'], query: req.query as Ctx['query'], body, reply });
+        const out = await r.handler({ params: req.params as Ctx['params'], query: req.query as Ctx['query'], body, reply, who });
         return reply.send(out);
       },
     });

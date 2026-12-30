@@ -1,0 +1,14 @@
+# Requirements that browser steps cannot check, and what checks them instead.
+STP-06: test/unit.test.ts reads step files with mistakes
+MCP-02: test/mcp.test.ts connects over HTTP and stdio
+RES-03: test/operation.test.ts stops a server during a run
+RES-04: test/operation.test.ts keeps only the latest runs
+SEC-01: test/unit.test.ts and test/api.test.ts look at what is stored
+SEC-11: Not tested. It is a place in the code (src/auth.ts, src/secrets.ts), with nothing connected to it yet
+OPS-02: The tests themselves run on Node 24 in .github/workflows/tests.yml
+OPS-03: test/operation.test.ts looks at the address a server listens on
+OPS-05: test/operation.test.ts opens a copy of the data with and without its key
+OPS-06: test/operation.test.ts counts the tests running at once
+OPS-08: test/operation.test.ts saves tests and steps that are too long
+OPS-09: Not tested. It would take 50 seconds
+OPS-11: test/self-test.test.ts runs this suite and checks that nothing is left out

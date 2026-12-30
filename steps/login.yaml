@@ -1,0 +1,30 @@
+# Signing in and managing sessions.
+# See README.md in this folder for the format.
+
+category: Login
+
+steps:
+  - id: 301
+    key: login
+    step: Given I log in as "<username:string|secret>" with password "<password:secret>" using "<username_field:css>", "<password_field:css>" and "<submit:css>"
+    about: Fills both fields and submits. Follow it with a check that login worked.
+
+  - id: 302
+    key: enter_code
+    step: When I enter the one-time code for "<key:secret>" into "<target:css>"
+    about: Works out the 6 digit authenticator app code from its base32 setup key.
+
+  - id: 303
+    key: set_cookie
+    step: Given the cookie "<name>" is "<value:string|secret>"
+    about: Sets a cookie on the current site, for example a session token. Reload to use it.
+
+  - id: 304
+    key: clear_session
+    step: Given I am logged out everywhere
+    about: Clears cookies and this page's storage, then reloads.
+
+  - id: 305
+    key: logged_in
+    step: Then I am logged in and can see "<target:css>"
+    about: Passes once an element that only signed-in people see appears.

@@ -1,5 +1,5 @@
 // A small shop used by the automated tests and by `npm run demo`, so there is something real to test against.
-import { createServer, type IncomingMessage } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Store } from './store.ts';
 import type { StepUse } from './types.ts';
@@ -8,7 +8,7 @@ import type { StepUse } from './types.ts';
 export const DEMO_USER = 'sam@example.com';
 export const DEMO_PASSWORD = 'correct horse & battery';
 
-const page = (title: string, body: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><link rel="icon" href="data:,">
+export const page = (title: string, body: string) => `<!doctype html><html lang="en"><meta charset="utf-8"><title>${title}</title><link rel="icon" href="data:,">
 <style>body{font:16px system-ui;margin:0;background:#f7f4ec;color:#1d2a26}main{max-width:640px;margin:48px auto;padding:0 20px}
 button,input,select{font:inherit;padding:8px 12px;margin:4px 0}.primary{background:#0b6e4f;color:#fff;border:0;border-radius:6px}.error{color:rgb(176, 0, 32)}
 [hidden]{display:none}label{display:block;margin-top:12px}</style><main>${body}</main></html>`;
@@ -41,8 +41,11 @@ const tools = page('Tools · Corner Shop', `<h1>Tools</h1><iframe id="help" src=
 
 const body = async (req: IncomingMessage) => { let s = ''; for await (const c of req) s += c; return new URLSearchParams(s); };
 
-export async function startDemoSite(port = 0) {
+/** `more` may answer other addresses; it returns true when it has. */
+export async function startDemoSite(port = 0, more?: (req: IncomingMessage, res: ServerResponse, origin: string) => Promise<boolean>) {
+  let origin = '';
   const server = createServer(async (req, res) => {
+    try { if (await more?.(req, res, origin)) return; } catch (e) { console.error(e); return void res.writeHead(500).end(); }
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     const html = (s: string, code = 200) => res.writeHead(code, { 'content-type': 'text/html' }).end(s);
     const go = (to: string, cookie?: string) => res.writeHead(303, { location: to, ...(cookie && { 'set-cookie': cookie }) }).end();
@@ -59,7 +62,8 @@ export async function startDemoSite(port = 0) {
     return html(page('Not found', '<h1>Not found</h1>'), 404);
   });
   await new Promise<void>((ok, no) => server.once('error', no).listen(port, '127.0.0.1', ok));
-  return { origin: `http://localhost:${(server.address() as AddressInfo).port}`, close: () => new Promise((r) => { server.close(r); server.closeAllConnections(); }) };
+  origin = `http://localhost:${(server.address() as AddressInfo).port}`;
+  return { origin, close: () => new Promise((r) => { server.close(r); server.closeAllConnections(); }) };
 }
 
 const use = (stepId: string, ...variables: StepUse['variables']): StepUse => ({ stepId, variables });

@@ -1,0 +1,425 @@
+{
+  "project": "Plug and Playwright",
+  "categories": [
+    {
+      "name": "Steps",
+      "prefix": "STP",
+      "requirements": [
+        {
+          "id": "STP-01",
+          "title": "Write tests as Given / When / Then steps",
+          "detail": "Each step is a readable phrase with typed parameters, such as `I can see \"<target:css>\" is \"<expected>\"`."
+        },
+        {
+          "id": "STP-02",
+          "title": "Cover general web testing with built-in steps",
+          "detail": "71 steps: verification 26, interaction 19, navigation 10, waiting 9, login 5 and capture 2."
+        },
+        {
+          "id": "STP-03",
+          "title": "Store steps centrally",
+          "detail": "One step library serves the web UI, REST API and MCP server."
+        },
+        {
+          "id": "STP-04",
+          "title": "Let any step start with any keyword",
+          "detail": "Given, When, Then, And and But are interchangeable. The keyword changes how a step reads, not what it does."
+        },
+        {
+          "id": "STP-05",
+          "title": "Support custom steps",
+          "detail": "Users can build a new step from existing ones, with its own phrase and parameters."
+        },
+        {
+          "id": "STP-06",
+          "title": "Keep built-in steps readable in the codebase",
+          "detail": "YAML files define every built-in step. A mistake in one stops startup with an explanation."
+        },
+        {
+          "id": "STP-07",
+          "title": "Protect steps that are in use",
+          "detail": "A custom step used by a test or another step cannot be deleted, and the message says what uses it."
+        }
+      ]
+    },
+    {
+      "name": "Variables",
+      "prefix": "VAR",
+      "requirements": [
+        {
+          "id": "VAR-01",
+          "title": "Support typed variables",
+          "detail": "Types are `string:string`, `number:number`, `date:date`, `css:css`, `color:color` and `secret:secret`. Each value is checked against its type."
+        },
+        {
+          "id": "VAR-02",
+          "title": "Group variables into sets",
+          "detail": "For example, one set per environment with the same variable names in each."
+        },
+        {
+          "id": "VAR-03",
+          "title": "Refer to variables by name",
+          "detail": "Use `{\"nameRef\": \"#NAME\"}` as a value, or `{{NAME}}` inside longer text."
+        },
+        {
+          "id": "VAR-04",
+          "title": "Support relative dates",
+          "detail": "Values such as `date:today+7d` and `date:today-1m` keep tests from going out of date."
+        },
+        {
+          "id": "VAR-05",
+          "title": "Support a base address",
+          "detail": "When `BASE_URL` is defined, tests can use paths such as `/login` and move between environments."
+        },
+        {
+          "id": "VAR-06",
+          "title": "Remember values from a page",
+          "detail": "A step can capture text, such as an order number, for later steps to use."
+        },
+        {
+          "id": "VAR-07",
+          "title": "Apply clear precedence",
+          "detail": "Later sets override earlier ones, and individual variables override sets."
+        }
+      ]
+    },
+    {
+      "name": "Tests and suites",
+      "prefix": "TST",
+      "requirements": [
+        {
+          "id": "TST-01",
+          "title": "Store named tests",
+          "detail": "A test is a named, ordered list of steps."
+        },
+        {
+          "id": "TST-02",
+          "title": "Assign tests to suites",
+          "detail": "A test can belong to several suites, and each suite keeps its tests in order."
+        },
+        {
+          "id": "TST-03",
+          "title": "Report problems in saved tests",
+          "detail": "A saved test shows its mistakes and the variables a run must supply."
+        },
+        {
+          "id": "TST-04",
+          "title": "Inspect a page",
+          "detail": "List a page's controls, text, lists and frames, each with a CSS selector that matches only that item."
+        },
+        {
+          "id": "TST-05",
+          "title": "Rate selector reliability",
+          "detail": "The page inspector marks each selector as strong, fair or weak."
+        },
+        {
+          "id": "TST-06",
+          "title": "Inspect pages behind a login",
+          "detail": "The page inspector can run steps first. If one fails, it reports the page it failed on."
+        }
+      ]
+    },
+    {
+      "name": "Running tests",
+      "prefix": "RUN",
+      "requirements": [
+        {
+          "id": "RUN-01",
+          "title": "Run everything in one call",
+          "detail": "A single request can combine tests, suites, variable sets and individual variables."
+        },
+        {
+          "id": "RUN-02",
+          "title": "Run a test defined in the request",
+          "detail": "Steps and values can be sent inline as structured data, with nothing stored first."
+        },
+        {
+          "id": "RUN-03",
+          "title": "Check before running",
+          "detail": "The whole request is checked first. Any mistake returns the full list of problems and nothing runs."
+        },
+        {
+          "id": "RUN-04",
+          "title": "Run tests in parallel",
+          "detail": "Each run can use 1 to 8 tests at a time, within a server-wide limit."
+        },
+        {
+          "id": "RUN-05",
+          "title": "Offer run options",
+          "detail": "Browser, visible or hidden window, step timeout, window size and screenshots can be set for each run."
+        },
+        {
+          "id": "RUN-06",
+          "title": "Support several browsers",
+          "detail": "Chromium, Firefox and WebKit can be chosen for each run."
+        },
+        {
+          "id": "RUN-07",
+          "title": "Wait for a run or follow it",
+          "detail": "A request can hold its response until the run finishes, or return a run ID to check."
+        },
+        {
+          "id": "RUN-08",
+          "title": "Cancel a run",
+          "detail": "A run in progress can be stopped."
+        },
+        {
+          "id": "RUN-09",
+          "title": "Avoid repeating a test",
+          "detail": "A stored test chosen directly and through a suite runs once."
+        }
+      ]
+    },
+    {
+      "name": "Results",
+      "prefix": "RES",
+      "requirements": [
+        {
+          "id": "RES-01",
+          "title": "Store results for every step",
+          "detail": "Results keep each step's status, duration and error, with the variables used."
+        },
+        {
+          "id": "RES-02",
+          "title": "Take screenshots",
+          "detail": "On failure by default, after every step, or never."
+        },
+        {
+          "id": "RES-03",
+          "title": "Mark interrupted runs",
+          "detail": "A run cut off by a server stop is marked as interrupted."
+        },
+        {
+          "id": "RES-04",
+          "title": "Clean up old results",
+          "detail": "The latest 200 runs are kept by default."
+        }
+      ]
+    },
+    {
+      "name": "REST API",
+      "prefix": "API",
+      "requirements": [
+        {
+          "id": "API-01",
+          "title": "Manage everything through the API",
+          "detail": "Steps, tests, suites and variable sets can be listed, read, created, replaced and deleted."
+        },
+        {
+          "id": "API-02",
+          "title": "Run and follow tests through the API",
+          "detail": "Endpoints start and cancel runs, inspect pages, and return results and screenshots."
+        },
+        {
+          "id": "API-03",
+          "title": "Describe the API",
+          "detail": "An OpenAPI document covers the endpoints and is available from the server."
+        }
+      ]
+    },
+    {
+      "name": "MCP server",
+      "prefix": "MCP",
+      "requirements": [
+        {
+          "id": "MCP-01",
+          "title": "Provide an MCP server",
+          "detail": "23 tools cover steps, tests, suites, variables, page inspection, runs and screenshots."
+        },
+        {
+          "id": "MCP-02",
+          "title": "Support both connection types",
+          "detail": "Clients can connect over HTTP or start the server themselves through stdio."
+        },
+        {
+          "id": "MCP-03",
+          "title": "Support writing tests by conversation",
+          "detail": "An AI assistant can inspect pages, then write, run and save tests."
+        },
+        {
+          "id": "MCP-04",
+          "title": "Show only permitted tools",
+          "detail": "Each client sees only the tools its role allows."
+        }
+      ]
+    },
+    {
+      "name": "Web UI",
+      "prefix": "WEB",
+      "requirements": [
+        {
+          "id": "WEB-01",
+          "title": "Provide a full web UI",
+          "detail": "Pages cover tests, suites, variables, steps, runs, results, access and settings."
+        },
+        {
+          "id": "WEB-02",
+          "title": "Highlight variables clearly",
+          "detail": "Each variable type has its own color and label, and CSS selectors are highlighted by part."
+        },
+        {
+          "id": "WEB-03",
+          "title": "Warn about unsaved changes",
+          "detail": "The platform's own dialog asks before unsaved changes are lost."
+        },
+        {
+          "id": "WEB-04",
+          "title": "Show the matching API request",
+          "detail": "The Run page shows the same run as JSON, ready for the API or MCP."
+        },
+        {
+          "id": "WEB-05",
+          "title": "Support light and dark themes",
+          "detail": "The interface follows the theme of the user's device."
+        },
+        {
+          "id": "WEB-06",
+          "title": "Edit the design tokens",
+          "detail": "Admins change colors, fonts, sizes, corners and spacing under Settings, with a live preview before saving."
+        },
+        {
+          "id": "WEB-07",
+          "title": "Keep versions of the design",
+          "detail": "Token libraries hold numbered versions that can be copied, compared and put in use."
+        },
+        {
+          "id": "WEB-08",
+          "title": "Exchange design tokens",
+          "detail": "Versions are imported and exported as files in the standard DTCG format."
+        },
+        {
+          "id": "WEB-09",
+          "title": "Refuse unusable token values",
+          "detail": "Values that would break the interface or load outside content are not saved, and low text contrast is pointed out."
+        },
+        {
+          "id": "WEB-10",
+          "title": "Show the requirements in the app",
+          "detail": "Admins can search them and filter by category under Settings. The app and the requirements document read the same JSON file."
+        }
+      ]
+    },
+    {
+      "name": "Security",
+      "prefix": "SEC",
+      "requirements": [
+        {
+          "id": "SEC-01",
+          "title": "Encrypt stored credentials",
+          "detail": "Secrets are encrypted with AES-256-GCM and decrypted only when a step uses them."
+        },
+        {
+          "id": "SEC-02",
+          "title": "Never return a secret",
+          "detail": "No API response, MCP tool or page shows a stored password or other secret."
+        },
+        {
+          "id": "SEC-03",
+          "title": "Limit where a secret can be typed",
+          "detail": "Each stored secret lists its allowed sites. Adding a site means entering the secret again."
+        },
+        {
+          "id": "SEC-04",
+          "title": "Keep secrets out of results",
+          "detail": "Secrets are removed from results and errors, and their fields are covered in screenshots."
+        },
+        {
+          "id": "SEC-05",
+          "title": "Keep secrets away from AI models",
+          "detail": "The MCP server refuses secret values. Tests refer to secrets by name."
+        },
+        {
+          "id": "SEC-06",
+          "title": "Allow secrets outside the database",
+          "detail": "Secrets and their allowed sites can come from server environment variables."
+        },
+        {
+          "id": "SEC-07",
+          "title": "Support two-factor login",
+          "detail": "A step enters the one-time code used by authenticator apps."
+        },
+        {
+          "id": "SEC-08",
+          "title": "Control access by role",
+          "detail": "The four roles are viewer, runner, editor and admin."
+        },
+        {
+          "id": "SEC-09",
+          "title": "Protect API keys",
+          "detail": "Only a hash is stored, each key is shown once, and keys can be revoked."
+        },
+        {
+          "id": "SEC-10",
+          "title": "Protect browser sessions",
+          "detail": "Sessions end after 12 hours or when their key is revoked. Changes requested by other sites are refused."
+        },
+        {
+          "id": "SEC-11",
+          "title": "Allow an external identity provider or vault",
+          "detail": "The code has defined places to connect a sign-in provider and a secrets vault."
+        }
+      ]
+    },
+    {
+      "name": "Setup and operation",
+      "prefix": "OPS",
+      "requirements": [
+        {
+          "id": "OPS-01",
+          "title": "Run as a single server",
+          "detail": "One Node.js server with a local database file. No separate database or build step is needed."
+        },
+        {
+          "id": "OPS-02",
+          "title": "Require Node 24 or newer",
+          "detail": "A Playwright browser must also be installed."
+        },
+        {
+          "id": "OPS-03",
+          "title": "Stay private by default",
+          "detail": "The server listens only on its own computer unless configured otherwise. Sharing it needs HTTPS in front."
+        },
+        {
+          "id": "OPS-04",
+          "title": "Provide a simple local sign-in",
+          "detail": "Local mode accepts admin / admin, only from a browser on the same computer. It refuses to start on a public address."
+        },
+        {
+          "id": "OPS-05",
+          "title": "Support backup",
+          "detail": "The database and `data/master.key` are backed up separately. Stored secrets cannot be read without the key."
+        },
+        {
+          "id": "OPS-06",
+          "title": "Limit tests running at once",
+          "detail": "4 across the server by default, and configurable."
+        },
+        {
+          "id": "OPS-07",
+          "title": "Limit step waiting time",
+          "detail": "10 seconds by default and 120 at most."
+        },
+        {
+          "id": "OPS-08",
+          "title": "Limit test size",
+          "detail": "Up to 500 steps in a stored test and 100 in a custom step."
+        },
+        {
+          "id": "OPS-09",
+          "title": "Limit page inspection time",
+          "detail": "An inspection stops after 50 seconds."
+        },
+        {
+          "id": "OPS-10",
+          "title": "Provide a demo mode",
+          "detail": "An example shop comes with four tests, a suite and a variable set."
+        },
+        {
+          "id": "OPS-11",
+          "title": "Test the platform with itself",
+          "detail": "A suite of Gherkin feature files, written in the platform's own steps, covers its features on throwaway copies. It comes with the demo and runs on GitHub for every pull request."
+        }
+      ]
+    }
+  ]
+}

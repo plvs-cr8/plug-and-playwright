@@ -1,0 +1,96 @@
+{
+  "color": {
+    "$type": "color",
+    "light": {
+      "$description": "Used when the reader's system is set to light",
+      "background": { "$value": "#f4f5f7", "$description": "Behind everything" },
+      "panel": { "$value": "#ffffff", "$description": "Lists, forms, buttons and dialogs" },
+      "sunken": { "$value": "#eceef1", "$description": "Hovered rows, code and the open menu entry" },
+      "line": { "$value": "#d9dde3", "$description": "Borders and dividers" },
+      "text": { "$value": "#1b2027", "$description": "Text, the logo and filled buttons" },
+      "text-soft": { "$value": "#59626f", "$description": "Labels, notes and hints" },
+      "focus": { "$value": "{color.light.text}", "$description": "Outline of the control the keyboard is on" },
+      "pass": { "$value": "#18794a", "$description": "Passed tests and success messages" },
+      "fail": { "$value": "#c4272e", "$description": "Failed tests and problems" },
+      "danger": { "$value": "#c4272e", "$description": "Buttons that delete or discard" },
+      "danger-text": { "$value": "#ffffff", "$description": "Text on those buttons" },
+      "backdrop": { "$value": "rgb(0 0 0 / .45)", "$description": "Over the page while a question is open" },
+      "variable": {
+        "$description": "One color per variable type. Nothing else uses them.",
+        "string": { "$value": "#2b7a31" },
+        "number": { "$value": "#1159c7" },
+        "date": { "$value": "#7a3fd1" },
+        "css": { "$value": "#a34e00" },
+        "color": { "$value": "#0b7285" },
+        "secret": { "$value": "#b81f63" }
+      }
+    },
+    "dark": {
+      "$description": "Used when the reader's system is set to dark",
+      "background": { "$value": "#15181d", "$description": "Behind everything" },
+      "panel": { "$value": "#1c2026", "$description": "Lists, forms, buttons and dialogs" },
+      "sunken": { "$value": "#12151a", "$description": "Hovered rows, code and the open menu entry" },
+      "line": { "$value": "#30363f", "$description": "Borders and dividers" },
+      "text": { "$value": "#e3e7ec", "$description": "Text, the logo and filled buttons" },
+      "text-soft": { "$value": "#98a3b1", "$description": "Labels, notes and hints" },
+      "focus": { "$value": "{color.dark.text}", "$description": "Outline of the control the keyboard is on" },
+      "pass": { "$value": "#5cc58a", "$description": "Passed tests and success messages" },
+      "fail": { "$value": "#ff7b7b", "$description": "Failed tests and problems" },
+      "danger": { "$value": "#c4272e", "$description": "Buttons that delete or discard" },
+      "danger-text": { "$value": "#ffffff", "$description": "Text on those buttons" },
+      "backdrop": { "$value": "rgb(0 0 0 / .45)", "$description": "Over the page while a question is open" },
+      "variable": {
+        "$description": "One color per variable type. Nothing else uses them.",
+        "string": { "$value": "#86cf7c" },
+        "number": { "$value": "#7cb3ff" },
+        "date": { "$value": "#c3a1ff" },
+        "css": { "$value": "#f5a75c" },
+        "color": { "$value": "#62cfe0" },
+        "secret": { "$value": "#ff8ab8" }
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "text": { "$value": ["Segoe UI Variable Text", "Segoe UI", "system-ui", "sans-serif"] },
+      "code": { "$value": ["ui-monospace", "Cascadia Code", "SF Mono", "Menlo", "Consolas", "monospace"], "$description": "Values, selectors and code" }
+    },
+    "size": {
+      "$type": "dimension",
+      "text": { "$value": "14px" },
+      "small": { "$value": "12.5px", "$description": "Labels, values, code and problems" },
+      "tiny": { "$value": "10.5px", "$description": "The type shown inside a value" },
+      "title": { "$value": "22px", "$description": "Page titles" },
+      "section": { "$value": "15px", "$description": "Headings inside a page" },
+      "dialog": { "$value": "16px", "$description": "Headings of dialogs" }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "strong": { "$value": 600, "$description": "Headings, names and filled buttons" },
+      "keyword": { "$value": 700, "$description": "Given, When, Then, And and But" }
+    },
+    "line-height": { "$type": "number", "$value": 1.5 }
+  },
+  "radius": {
+    "$type": "dimension",
+    "value": { "$value": "4px", "$description": "Typed values" },
+    "control": { "$value": "6px", "$description": "Buttons, fields and menu entries" },
+    "panel": { "$value": "8px", "$description": "Lists and cards" },
+    "dialog": { "$value": "10px" }
+  },
+  "space": {
+    "$type": "dimension",
+    "control-block": { "$value": "6px", "$description": "Above and below the text of buttons and fields" },
+    "control-inline": { "$value": "12px", "$description": "Left and right of the text of buttons" },
+    "row-block": { "$value": "10px", "$description": "Above and below each row of a list" },
+    "row-inline": { "$value": "14px", "$description": "Left and right of each row of a list" },
+    "panel": { "$value": "16px", "$description": "Inside cards" },
+    "page": { "$value": "28px", "$description": "Above the page title and between sections" }
+  },
+  "size": {
+    "$type": "dimension",
+    "menu": { "$value": "176px", "$description": "Width of the menu" },
+    "page": { "$value": "1120px", "$description": "Widest a page gets" }
+  }
+}

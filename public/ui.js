@@ -1,8 +1,11 @@
-import { html, useEffect, useState, useCallback } from '/vendor/preact.js';
+import { html, render, useRef, useEffect, useState, useCallback } from '/vendor/preact.js';
 export * from '/vendor/preact.js';
 
 export const TYPES = ['string', 'number', 'date', 'css', 'color', 'secret'];
 export const KEYWORDS = ['Given', 'When', 'Then', 'And', 'But'];
+
+/** Words to look for. Any keyword goes with any step, so one at the start is ignored. */
+export const searchWords = (q) => q.toLowerCase().replace(new RegExp(`^\\s*(${KEYWORDS.join('|')})\\s+`, 'i'), '').split(/\s+/).filter(Boolean);
 
 export class ApiError extends Error {
   constructor(status, error) { super(error?.message ?? `Request failed (${status})`); this.status = status; this.details = error?.details; }
@@ -32,10 +35,29 @@ export function useLoad(...paths) {
   return { ...state, reload };
 }
 
+// ---------- questions ----------
+function Question({ title, text, yes, no, onAnswer }) {
+  const ref = useRef();
+  useEffect(() => { ref.current.showModal(); }, []);
+  // Escape and a click outside both close the dialog without a value, which means no.
+  return html`<dialog ref=${ref} class="ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-text"
+    onClose=${() => onAnswer(ref.current.returnValue === 'yes')} onClick=${(e) => e.target === ref.current && ref.current.close()}>
+    <div class="body"><h2 id="ask-title">${title}</h2><p id="ask-text">${text}</p>
+    <div class="actions"><button type="button" autofocus onClick=${() => ref.current.close()}>${no}</button><button type="button" class="danger" onClick=${() => ref.current.close('yes')}>${yes}</button></div></div></dialog>`;
+}
+/** Shows a yes or no question over the page. */
+export const ask = ({ no = 'Cancel', ...question }) => new Promise((resolve) => {
+  const box = document.body.appendChild(document.createElement('div'));
+  render(html`<${Question} no=${no} ...${question} onAnswer=${(answer) => { render(null, box); box.remove(); resolve(answer); }} />`, box);
+});
+
 // ---------- unsaved changes ----------
 let unsaved = false;
 export const setUnsaved = (v) => { unsaved = v; };
-export const mayLeave = () => !unsaved || confirm('Leave without saving your changes?');
+export const hasUnsaved = () => unsaved;
+/** Asks about unsaved changes, if there are any. Resolves to true when it is fine to go. */
+export const mayLeave = async () => !unsaved || ask({ title: 'Leave without saving?', text: 'Your changes on this page will be lost.', yes: 'Leave without saving', no: 'Keep editing' });
+// Closing the tab or reloading: browsers only allow their own message here.
 addEventListener('beforeunload', (e) => { if (unsaved) e.preventDefault(); });
 export const go = (hash) => { location.hash = hash; };
 

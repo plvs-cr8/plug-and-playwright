@@ -1,0 +1,100 @@
+# Clicking, typing, choosing and dragging.
+# See README.md in this folder for the format.
+
+category: Interaction
+
+steps:
+  - id: 201
+    key: click
+    step: When I click on "<target:css>"
+    about: Waits until the element can be clicked, then clicks it.
+
+  - id: 202
+    key: double_click
+    step: When I double click on "<target:css>"
+    about: Double clicks an element.
+
+  - id: 203
+    key: right_click
+    step: When I right click on "<target:css>"
+    about: Opens a context menu.
+
+  - id: 204
+    key: click_text
+    step: When I click on the text "<text>"
+    about: Clicks the element with exactly this visible text.
+
+  - id: 205
+    key: click_button
+    step: When I click the button named "<name>"
+    about: Finds a button the way a screen reader does.
+
+  - id: 206
+    key: click_link
+    step: When I click the link named "<name>"
+    about: Finds a link the way a screen reader does.
+
+  - id: 207
+    key: fill
+    step: When I enter "<value:string|number|date|secret>" into "<target:css>"
+    about: Replaces what is in a field.
+
+  - id: 208
+    key: type_keys
+    step: When I type "<value:string|number|date>" into "<target:css>" key by key
+    about: For fields that react to each key, such as autocomplete.
+
+  - id: 209
+    key: clear
+    step: When I clear "<target:css>"
+    about: Empties a field.
+
+  - id: 210
+    key: press
+    step: When I press the "<key>" key
+    about: "Examples: Enter, Escape, ArrowDown, Control+A."
+
+  - id: 211
+    key: press_in
+    step: When I press the "<key>" key in "<target:css>"
+    about: Focuses an element, then presses the key.
+
+  - id: 212
+    key: select
+    step: When I choose "<option:string|number|date>" from "<target:css>"
+    about: Picks a dropdown option by its label or value.
+
+  - id: 213
+    key: check
+    step: When I tick "<target:css>"
+    about: Ticks a checkbox or picks a radio button.
+
+  - id: 214
+    key: uncheck
+    step: When I untick "<target:css>"
+    about: Unticks a checkbox.
+
+  - id: 215
+    key: hover
+    step: When I hover over "<target:css>"
+    about: Moves the mouse over an element.
+
+  - id: 216
+    key: focus
+    step: When I focus "<target:css>"
+    about: Gives an element keyboard focus.
+
+  - id: 217
+    key: scroll_to
+    step: When I scroll to "<target:css>"
+    about: Scrolls until the element is on screen.
+
+  - id: 218
+    key: drag
+    step: When I drag "<source:css>" onto "<target:css>"
+    about: Drags one element onto another.
+
+  - id: 219
+    key: upload
+    step: When I upload a file named "<filename>" containing "<content>" to "<target:css>"
+    about: Creates a small text file and gives it to a file field.

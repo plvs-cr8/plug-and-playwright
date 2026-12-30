@@ -1,0 +1,11 @@
+/* The Requirements page. */
+.req-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.req-cards li { padding: var(--space-panel); }
+.req-cards li[aria-current] { outline: 2px solid var(--color-focus); }
+.req-cards a { text-decoration: none; }
+.req-cards a:hover { text-decoration: underline; }
+.req-cards h3 { margin: 4px 0; font-size: var(--font-size-section); font-weight: var(--font-weight-strong); line-height: 1.3; text-wrap: balance; }
+.req-cards p { margin: 0; }
+.req-cards code { color: var(--c, var(--color-text)); overflow-wrap: anywhere; }
+.req-cards mark { color: inherit; background: color-mix(in srgb, var(--color-variable-css) 35%, transparent); border-radius: 2px; }
+.req-none { margin-top: 20px; }

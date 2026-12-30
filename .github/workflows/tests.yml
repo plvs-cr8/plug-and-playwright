@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      # Everything, including the suite in self-test/ that tests the platform with its own steps.
+      - run: npm test
+        env:
+          GWT_SELF_TEST_PICTURES: self-test-pictures
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: self-test-pictures-${{ matrix.os }}
+          path: self-test-pictures
+          if-no-files-found: ignore

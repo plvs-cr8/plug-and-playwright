@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import * as playwright from 'playwright';
 import type { Browser, BrowserContext, Page } from 'playwright';
+import { readPage, type PageView } from './inspect.ts';
 import { BUILTINS, type StepContext } from './library.ts';
 import { analyze, partsText, resolve, Scope, toParts, type ScopeVar } from './scope.ts';
 import { MASK, Redactor } from './secrets.ts';
 import type { Store } from './store.ts';
-import { AppError, type ExecuteRequest, type Run, type StepDef, type StepResult, type StepUse, type TestResult } from './types.ts';
+import { AppError, type ExecuteRequest, type InspectRequest, type Run, type StepDef, type StepResult, type StepUse, type TestResult } from './types.ts';
 
 class Slots {
   #free: number;
@@ -26,6 +27,10 @@ class Slots {
 
 type Job = { name: string; testId?: number; steps: StepUse[] };
 type Active = { run: Run; cancel: AbortController; done: Promise<void> };
+export type Inspection = PageView & {
+  url: string; title: string; steps: { text: string; status: StepResult['status']; error?: string }[]; error?: string; image?: string;
+};
+const INSPECT_SECONDS = 50; // many MCP clients give up on a call after 60
 export type RunSummary = Omit<Run, 'tests' | 'variables' | 'options'>;
 
 const cleanError = (e: unknown) => {
@@ -41,6 +46,7 @@ export class Runner {
   #dir: string;
   #slots: Slots;
   #active = new Map<string, Active>();
+  #inspecting = new Map<AbortController, Promise<unknown>>();
   #keep: number;
 
   constructor(store: Store, dataDir: string, { parallel = 4, keep = 200 } = {}) {
@@ -89,11 +95,12 @@ export class Runner {
   }
   async close() {
     for (const a of this.#active.values()) a.cancel.abort();
-    await Promise.all([...this.#active.values()].map((a) => a.done));
+    for (const c of this.#inspecting.keys()) c.abort();
+    await Promise.allSettled([...[...this.#active.values()].map((a) => a.done), ...this.#inspecting.values()]);
   }
 
-  /** Checks the whole request, then starts it. Nothing runs if any part of it is wrong. */
-  start(req: ExecuteRequest): { run: Run; done: Promise<void> } {
+  /** Loads the sets in order, then the individual variables, which win. */
+  #variables(req: Pick<ExecuteRequest, 'variableSets' | 'variables'>): Map<string, ScopeVar> {
     const vars = new Map<string, ScopeVar>();
     for (const set of req.variableSets) for (const [n, v] of this.#store.scopeVars(set)) vars.set(n, v);
     for (const v of req.variables) {
@@ -106,6 +113,32 @@ export class Runner {
         vars.set(v.name!, { type: 'secret', value: MASK, secret: { reveal: () => plain, allowedOrigins: () => v.allowedOrigins ?? ['*'] }, from: 'request' });
       } else vars.set(v.name!, { type: v.type, value: String(v.value), from: 'request' });
     }
+    return vars;
+  }
+  /** Throws, listing every problem, unless all the steps can run with these variables. */
+  #check(jobs: Job[], newScope: () => Scope) {
+    const problems = jobs.flatMap((j) => {
+      if (!j.steps.length) return [{ test: j.name, message: 'has no steps' }];
+      const a = analyze(j.steps, newScope(), this.#store.findStep);
+      return [...a.issues.map((i) => ({ test: j.name, ...i })), ...a.requiredVariables.map((v) => ({ test: j.name, variable: v, message: `needs a variable called "${v}"` }))];
+    });
+    if (problems.length) {
+      const p = problems[0] as { test: string; step?: number; message: string };
+      throw new AppError(422, `Nothing was run. ${p.test}${p.step ? `, step ${p.step}` : ''}: ${p.message}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`, problems);
+    }
+  }
+  #launch(o: Pick<Run['options'], 'browser' | 'headless'>): Promise<Browser> {
+    return playwright[o.browser].launch({
+      headless: o.headless, ...(o.browser === 'chromium' && process.env.GWT_BROWSER_CHANNEL && { channel: process.env.GWT_BROWSER_CHANNEL }),
+    }).catch((e: Error) => {
+      if (!/Executable doesn't exist/.test(e.message)) throw e;
+      throw new AppError(400, `${o.browser} is not installed on the server. Run: npx playwright install ${o.browser}`);
+    });
+  }
+
+  /** Checks the whole request, then starts it. Nothing runs if any part of it is wrong. */
+  start(req: ExecuteRequest): { run: Run; done: Promise<void> } {
+    const vars = this.#variables(req);
 
     const jobs: Job[] = [];
     const stored = new Set<number>();
@@ -121,15 +154,7 @@ export class Runner {
     if (!jobs.length) throw new AppError(422, 'There is nothing to run: give at least one test, or a suite that has tests');
 
     const newScope = () => { const s = new Scope(); for (const [n, v] of vars) s.set(n, v); return s; };
-    const problems = jobs.flatMap((j) => {
-      if (!j.steps.length) return [{ test: j.name, message: 'has no steps' }];
-      const a = analyze(j.steps, newScope(), this.#store.findStep);
-      return [...a.issues.map((i) => ({ test: j.name, ...i })), ...a.requiredVariables.map((v) => ({ test: j.name, variable: v, message: `needs a variable called "${v}"` }))];
-    });
-    if (problems.length) {
-      const p = problems[0] as { test: string; step?: number; message: string };
-      throw new AppError(422, `Nothing was run. ${p.test}${p.step ? `, step ${p.step}` : ''}: ${p.message}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''}`, problems);
-    }
+    this.#check(jobs, newScope);
 
     const run: Run = {
       id: randomUUID(), name: req.name ?? (jobs.length === 1 ? jobs[0].name : `${jobs.length} tests`), status: 'running', startedAt: new Date().toISOString(),
@@ -148,6 +173,67 @@ export class Runner {
     return { run, done: active.done };
   }
 
+  /** Opens a page, runs any steps, and reports what is there. If a step fails, reports the page it failed on. Nothing is stored. */
+  async inspect(req: InspectRequest): Promise<Inspection> {
+    const vars = this.#variables(req);
+    const newScope = () => { const s = new Scope(); for (const [n, v] of vars) s.set(n, v); return s; };
+    const uses: StepUse[] = [...(req.url ? [{ stepId: 'navigate', variables: [{ type: 'string' as const, value: req.url }] }] : []), ...req.steps];
+    if (!uses.length) throw new AppError(422, 'Give a url to open, or steps that open a page');
+    this.#check([{ name: 'Inspection', steps: uses }], newScope);
+    const stop = new AbortController();
+    const work = this.#look(req, uses, newScope(), stop.signal);
+    this.#inspecting.set(stop, work);
+    const timer = setTimeout(() => stop.abort(), INSPECT_SECONDS * 1000);
+    try { return await work; } catch (e) {
+      if (stop.signal.aborted) throw new AppError(504, `The inspection was stopped after ${INSPECT_SECONDS}s, or because the server is closing`);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      this.#inspecting.delete(stop);
+    }
+  }
+
+  async #look(req: InspectRequest, uses: StepUse[], scope: Scope, signal: AbortSignal): Promise<Inspection> {
+    await this.#slots.take();
+    let browser: Browser | undefined;
+    const close = () => void browser?.close().catch(() => {});
+    signal.addEventListener('abort', close);
+    try {
+      signal.throwIfAborted();
+      browser = await this.#launch(req.options);
+      signal.throwIfAborted();
+      const redactor = new Redactor();
+      const c = await this.#stepContext(await browser.newContext({ viewport: req.options.viewport }), req.options.timeoutMs, scope, redactor);
+      const steps: Inspection['steps'] = [];
+      let error: string | undefined;
+      for (const [i, use] of uses.entries()) {
+        const def = this.#store.step(use.stepId);
+        const step: Inspection['steps'][number] = { text: def.template, status: error ? 'skipped' : 'passed' };
+        steps.push(step);
+        if (error) continue;
+        try { await this.#runStep(c, def, use, scope, (parts) => { step.text = partsText(parts); }); } catch (e) {
+          signal.throwIfAborted();
+          step.status = 'failed';
+          step.error = cleanError(e);
+          error = `Step ${i + 1} failed, so this is the page it failed on. ${step.error}`;
+        }
+      }
+      // Give a page that fills itself in a moment to do so, without waiting for one that never goes quiet.
+      await c.page.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => {});
+      const view = await readPage(c.root, { query: req.query.toLowerCase().split(/\s+/).filter(Boolean), hidden: req.includeHidden, limit: req.limit }, req.options.timeoutMs)
+        .catch((e) => { signal.throwIfAborted(); throw new AppError(422, redactor.clean(`The page could not be read. ${error ?? cleanError(e)}`)); });
+      const image = req.screenshot ? (await c.page.screenshot({ mask: c.masked, maskColor: '#444', timeout: 10_000 })).toString('base64') : undefined;
+      const found = { url: c.page.url(), title: await c.page.title(), ...(error && { error }), steps, ...view };
+      const clean = (v: unknown): unknown => (typeof v === 'string' ? redactor.clean(v) : Array.isArray(v) ? v.map(clean)
+        : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v);
+      return { ...clean(found) as Inspection, ...(image && { image }) };
+    } finally {
+      signal.removeEventListener('abort', close);
+      await browser?.close().catch(() => {});
+      this.#slots.give();
+    }
+  }
+
   #pending(use: StepUse): StepResult {
     const def = this.#store.step(use.stepId);
     const parts = toParts(def, {}, {});
@@ -157,9 +243,7 @@ export class Runner {
   async #execute(run: Run, jobs: Job[], newScope: () => Scope, signal: AbortSignal) {
     const redactor = new Redactor();
     let launching: Promise<Browser> | undefined;
-    const browser = () => (launching ??= playwright[run.options.browser].launch({
-      headless: run.options.headless, ...(run.options.browser === 'chromium' && process.env.GWT_BROWSER_CHANNEL && { channel: process.env.GWT_BROWSER_CHANNEL }),
-    }));
+    const browser = () => (launching ??= this.#launch(run.options));
     let next = 0;
     const worker = async () => {
       while (next < jobs.length && !signal.aborted) {
@@ -177,9 +261,8 @@ export class Runner {
         run.status = 'cancelled';
       } else run.status = run.totals.failed ? 'failed' : 'passed';
     } catch (e) {
-      const message = redactor.clean(cleanError(e));
       run.status = 'error';
-      run.error = /Executable doesn't exist/.test(message) ? `${run.options.browser} is not installed on the server. Run: npx playwright install ${run.options.browser}` : message;
+      run.error = redactor.clean(cleanError(e));
       for (const t of run.tests) if (t.status === 'pending' || t.status === 'running') this.#stop(t);
     } finally {
       run.finishedAt = new Date().toISOString();
@@ -207,9 +290,10 @@ export class Runner {
     // A context is a clean profile: no cookies or storage carried over from another test.
     const context = await browser.newContext({ viewport: run.options.viewport });
     const stop = () => void context.close().catch(() => {});
-    signal.addEventListener('abort', stop, { once: true });
     try {
       const c = await this.#stepContext(context, run.options.timeoutMs, scope, redactor);
+      // Only now: closing a context while its first page is opening can leave both waiting forever.
+      signal.addEventListener('abort', stop, { once: true });
       let failed = false;
       for (const [i, use] of job.steps.entries()) {
         const step = result.steps[i];

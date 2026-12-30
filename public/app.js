@@ -1,7 +1,9 @@
 import {
-  html, render, useEffect, useMemo, useState, api, url, useLoad, setUnsaved, mayLeave, go, Notice, Loading, Status, ms, Token, Phrase, Parts, TypeSelect, ValueInput,
+  html, render, useEffect, useMemo, useState, api, url, useLoad, setUnsaved, hasUnsaved, mayLeave, ask, go, Notice, Loading, Status, ms, Token, Phrase, Parts, TypeSelect, ValueInput, KEYWORDS, searchWords,
 } from '/ui.js';
 import { StepsEditor, namesOf } from '/editor.js';
+import { DesignTokens } from '/design-tokens.js';
+import { Requirements } from '/requirements.js';
 
 const RANK = ['viewer', 'runner', 'editor', 'admin'];
 let me;
@@ -27,7 +29,7 @@ function useEditor(kind, id, initial, toBody) {
     } catch (error) { setState({ error }); }
   };
   const remove = async (what) => {
-    if (!confirm(`Delete ${what}? This cannot be undone.`)) return;
+    if (!await ask({ title: `Delete ${what}?`, text: 'This cannot be undone.', yes: 'Delete' })) return;
     try { await api('DELETE', url(kind, id)); setUnsaved(false); go(`#/${kind}`); } catch (error) { setState({ error }); }
   };
   return { draft, change, save, remove, state };
@@ -151,7 +153,7 @@ function Steps() {
   const [q, setQ] = useState('');
   const { data, error } = useLoad('/api/steps');
   if (!data) return html`<${Loading} error=${error} />`;
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = searchWords(q);
   const found = data[0].filter((s) => words.every((w) => `${s.id} ${s.key} ${s.keyword} ${s.template} ${s.description}`.toLowerCase().includes(w)));
   return html`<div class="head"><h1>Step library</h1><div class="actions"><input type="search" aria-label="Search steps" placeholder="Search steps" value=${q} onInput=${(e) => setQ(e.target.value)} />${can('editor') && html`<a class="button primary" href="#/steps/new">New step</a>`}</div></div>
   ${[...new Set(found.map((s) => s.category))].sort((a, b) => (b === 'Custom') - (a === 'Custom')).map((c) => html`<h2>${c}</h2><ul class="panel rows">${found.filter((s) => s.category === c).map((s) => html`<li><code class="soft num">${s.id}</code>
@@ -174,7 +176,7 @@ function StepForm({ id, defs, sets, step }) {
     <label class="field"><span>Phrase. Write parameters as ${'<name:type>'}, for example I search for "${'<term:string>'}"</span><input class="mono" required value=${draft.template} spellcheck="false" onInput=${(e) => change({ template: e.target.value })} /></label>
     ${draft.template && html`<p class="sentence"><span class="kw">${draft.keyword}</span> <${Phrase} def=${{ template: draft.template, params }} /></p>`}
     <div class="cols"><label class="field"><span>Key, used by the API</span><input class="mono" required pattern="[a-z][a-z0-9_]*" title="Lower case letters, digits and _" value=${draft.key} onInput=${(e) => change({ key: e.target.value })} /></label>
-      <label class="field"><span>Keyword</span><select value=${draft.keyword} onChange=${(e) => change({ keyword: e.target.value })}>${['Given', 'When', 'Then'].map((k) => html`<option value=${k} selected=${k === draft.keyword}>${k}</option>`)}</select></label></div>
+      <label class="field"><span>Usual keyword; each test can choose another</span><select value=${draft.keyword} onChange=${(e) => change({ keyword: e.target.value })}>${KEYWORDS.map((k) => html`<option value=${k} selected=${k === draft.keyword}>${k}</option>`)}</select></label></div>
     <label class="field"><span>Description (optional)</span><input value=${draft.description} onInput=${(e) => change({ description: e.target.value })} /></label>
     <h2>What it does</h2><${StepsEditor} steps=${draft.steps} defs=${defs.filter((d) => d.id !== step.id)} names=${names} onChange=${(steps) => change({ steps })} /></form>`;
 }
@@ -188,12 +190,19 @@ function RunPage({ query }) {
 }
 const ids = (q, k) => (q.get(k) ?? '').split(',').filter(Boolean).map(Number);
 function RunForm({ tests, suites, sets, query }) {
-  const [pick, setPick] = useState({ tests: ids(query, 'tests'), suites: ids(query, 'suites'), sets: sets.length === 1 ? [sets[0].id] : [] });
+  const testsIn = (p) => [...p.tests, ...p.suites.flatMap((s) => suites.find((x) => x.id === s)?.tests ?? [])];
+  const [pick, setPick] = useState(() => {
+    const p = { tests: ids(query, 'tests'), suites: ids(query, 'suites') };
+    const needs = testsIn(p).flatMap((t) => tests.find((x) => x.id === t)?.requiredVariables ?? []);
+    // Chosen for you only when there is no doubt. Staging and production may both fit, and that is not ours to guess.
+    const fit = needs.length ? sets.filter((s) => needs.every((n) => s.variables.some((v) => v.name === n))) : [];
+    return { ...p, sets: sets.length === 1 ? [sets[0].id] : fit.length === 1 ? [fit[0].id] : [] };
+  });
   const [extra, setExtra] = useState([]);
   const [options, setOptions] = useState({ browser: 'chromium', headless: true, timeoutMs: 10000, workers: 2, screenshots: 'failure' });
   const [state, setState] = useState({});
   const toggle = (k, id) => setPick((p) => ({ ...p, [k]: p[k].includes(id) ? p[k].filter((x) => x !== id) : [...p[k], id] }));
-  const chosen = new Set([...pick.tests, ...pick.suites.flatMap((s) => suites.find((x) => x.id === s)?.tests ?? [])]);
+  const chosen = new Set(testsIn(pick));
   const have = new Set([...pick.sets.flatMap((s) => sets.find((x) => x.id === s).variables.map((v) => v.name)), ...extra.map((v) => v.name)]);
   const missing = [...new Set([...chosen].flatMap((t) => tests.find((x) => x.id === t)?.requiredVariables ?? []))].filter((n) => !have.has(n));
   const name = (list, i) => list.find((x) => x.id === i)?.name;
@@ -265,38 +274,65 @@ function Access() {
   const [problem, setProblem] = useState();
   if (!data) return html`<${Loading} error=${error} />`;
   const create = async (e) => { e.preventDefault(); setProblem(); try { setMade(await api('POST', '/api/keys', draft)); setDraft({ ...draft, name: '' }); reload(); } catch (x) { setProblem(x); } };
-  const revoke = async (k) => { if (!confirm(`Revoke “${k.name}”? Anything using it stops working.`)) return; try { await api('DELETE', url('keys', k.id)); setMade(); reload(); } catch (x) { setProblem(x); } };
+  const revoke = async (k) => { if (!await ask({ title: `Revoke “${k.name}”?`, text: 'Anything using this key stops working.', yes: 'Revoke' })) return; try { await api('DELETE', url('keys', k.id)); setMade(); reload(); } catch (x) { setProblem(x); } };
   return html`<div class="head"><h1>Access</h1></div><${Notice} error=${problem} />
     ${made && html`<div class="notice ok" role="status"><p>Copy the key for “${made.name}” now. It is not shown again.</p><code>${made.token}</code></div>`}
     <ul class="panel rows">${data[0].map((k) => html`<li><div class="grow"><b>${k.name}</b><div class="soft">${k.role} · ${k.lastUsedAt ? `last used ${when(k.lastUsedAt)}` : 'never used'}</div></div><button onClick=${() => revoke(k)}>Revoke</button></li>`)}</ul>
     <h2>New API key</h2><form class="actions" onSubmit=${create}><input required aria-label="Key name" placeholder="Who or what will use it" value=${draft.name} onInput=${(e) => setDraft({ ...draft, name: e.target.value })} />
-      <select aria-label="Role" value=${draft.role} onChange=${(e) => setDraft({ ...draft, role: e.target.value })}><option value="viewer">Viewer: read only</option><option value="runner" selected>Runner: also run tests</option><option value="editor">Editor: also change tests</option><option value="admin">Admin: also manage keys</option></select><button class="primary">Create key</button></form>
+      <select aria-label="Role" value=${draft.role} onChange=${(e) => setDraft({ ...draft, role: e.target.value })}><option value="viewer">Viewer: read only</option><option value="runner" selected>Runner: also run tests</option><option value="editor">Editor: also change tests</option><option value="admin">Admin: also manage keys and design tokens</option></select><button class="primary">Create key</button></form>
     <h2>Connect an MCP client</h2><p class="soft">Give the client this address and an API key. Its role decides which tools it sees.</p>
     <pre>${`claude mcp add --transport http plug-and-playwright ${location.origin}/mcp --header "Authorization: Bearer <key>"`}</pre>`;
 }
 
 function SignIn({ onDone }) {
-  const [key, setKey] = useState('');
+  const [local, setLocal] = useState();
+  const [draft, setDraft] = useState({ username: '', password: '', key: '' });
   const [error, setError] = useState();
-  const submit = async (e) => { e.preventDefault(); try { onDone(await api('POST', '/api/session', { key })); } catch (x) { setError(x); } };
-  return html`<div class="signin"><form class="panel pad" onSubmit=${submit}><h1>Plug and Playwright</h1><p class="soft">Sign in with an API key. The first one was printed where the server started.</p><${Notice} error=${error} />
-    <label class="field"><span>API key</span><input type="password" autocomplete="current-password" required autofocus value=${key} onInput=${(e) => setKey(e.target.value)} /></label><button class="primary">Sign in</button></form></div>`;
+  useEffect(() => { api('GET', '/api/health').then((h) => setLocal(h.localLogin), () => setLocal(false)); }, []);
+  if (local === undefined) return null;
+  const { username, password, key } = draft;
+  const submit = async (e) => { e.preventDefault(); try { onDone(await api('POST', '/api/session', local ? { username, password } : { key })); } catch (x) { setError(x); } };
+  const type = (k) => (e) => setDraft({ ...draft, [k]: e.target.value });
+  return html`<div class="signin"><form class="panel pad" onSubmit=${submit}><h1><span class="logo" role="img" aria-label="Plug and Playwright"></span></h1>
+    <p class="soft">${local ? 'Local mode: sign in with admin / admin.' : 'Sign in with an API key. The first one was printed where the server started.'}</p><${Notice} error=${error} />
+    ${local ? html`<label class="field" key="u"><span>Username</span><input name="username" autocomplete="username" required autofocus value=${username} onInput=${type('username')} /></label>
+      <label class="field" key="p"><span>Password</span><input name="password" type="password" autocomplete="current-password" required value=${password} onInput=${type('password')} /></label>`
+    : html`<label class="field" key="k"><span>API key</span><input name="key" type="password" autocomplete="current-password" required autofocus value=${key} onInput=${type('key')} /></label>`}
+    <button class="primary">Sign in</button></form></div>`;
 }
 
 const PAGES = [
   ['tests', 'Tests', Tests, TestPage], ['suites', 'Suites', Suites, SuitePage], ['variable-sets', 'Variables', Variables, VariableSetPage], ['steps', 'Steps', Steps, StepPage],
   ['run', 'Run', RunPage], ['runs', 'Results', Runs, RunResult], ['access', 'Access', Access],
 ];
+/** Pages under Settings, at #/settings/<page>. For admins only. */
+const SETTINGS = [['design-tokens', 'Design tokens', DesignTokens, DesignTokens], ['requirements', 'Requirements', Requirements, Requirements]];
 function App() {
   const [user, setUser] = useState();
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
     api('GET', '/api/session').then(setUser, () => setUser(null));
+    // Each history entry is numbered, so an unfinished edit can go back to its own entry while the question is open.
     let at = location.hash;
-    const moved = () => {
+    let entry = history.state?.entry ?? 0;
+    let asking = false;
+    history.replaceState({ entry }, '');
+    const moved = async () => {
       if (location.hash === at) return;
-      if (!mayLeave()) return void history.replaceState(null, '', at || '#/tests');
+      const target = history.state?.entry ?? entry + 1;
+      history.replaceState({ entry: target }, '');
+      if (hasUnsaved()) {
+        const step = target - entry;
+        history.go(-step);
+        if (asking) return;
+        asking = true;
+        const leave = await mayLeave();
+        asking = false;
+        if (leave) { setUnsaved(false); history.go(step); }
+        return;
+      }
       at = location.hash;
+      entry = target;
       setUnsaved(false);
       setHash(at);
       scrollTo(0, 0);
@@ -310,11 +346,15 @@ function App() {
   if (!user) return html`<${SignIn} onDone=${setUser} />`;
   me = user;
   const [path, search] = (hash.replace(/^#\/?/, '') || 'tests').split('?');
-  const [kind, id] = path.split('/');
-  const [, , List, Item] = PAGES.find(([k]) => k === kind) ?? PAGES[0];
-  const signOut = () => mayLeave() && api('DELETE', '/api/session').finally(() => window.dispatchEvent(new Event('signed-out')));
-  return html`<div class="shell"><nav aria-label="Main"><strong>Plug and Playwright</strong>${PAGES.filter(([k]) => (k !== 'access' || can('admin')) && (k !== 'run' || can('runner'))).map(([k, label]) => html`<a href=${`#/${k}`} aria-current=${k === kind ? 'page' : undefined}>${label}</a>`)}
+  const inSettings = /^settings(\/|$)/.test(path) && can('admin');
+  const pages = inSettings ? SETTINGS : PAGES;
+  const [kind = pages[0][0], id, version] = path.split('/').slice(inSettings ? 1 : 0);
+  const page = pages.find(([k]) => k === kind);
+  const [, , List, Item] = page ?? pages[0];
+  const signOut = async () => { if (await mayLeave()) api('DELETE', '/api/session').finally(() => window.dispatchEvent(new Event('signed-out'))); };
+  return html`<div class="shell"><nav aria-label="Main"><strong><span class="logo" role="img" aria-label="Plug and Playwright"></span></strong>${PAGES.filter(([k]) => (k !== 'access' || can('admin')) && (k !== 'run' || can('runner'))).map(([k, label]) => html`<a href=${`#/${k}`} aria-current=${!inSettings && k === kind ? 'page' : undefined}>${label}</a>`)}
+    ${can('admin') && html`<h2 id="settings">Settings</h2><div class="group" role="group" aria-labelledby="settings">${SETTINGS.map(([k, label]) => html`<a href=${`#/settings/${k}`} aria-current=${inSettings && k === kind ? 'page' : undefined}>${label}</a>`)}</div>`}
     <div class="who">${user.name} (${user.role}) <button class="quiet" onClick=${signOut}>Sign out</button></div></nav>
-    <main key=${hash}>${id && Item ? html`<${Item} id=${id === 'new' ? undefined : id} />` : html`<${List} query=${new URLSearchParams(search)} />`}</main></div>`;
+    <main key=${hash}>${page && id && Item ? html`<${Item} id=${id === 'new' ? undefined : id} version=${version} />` : html`<${List} query=${new URLSearchParams(search)} />`}</main></div>`;
 }
 render(html`<${App} />`, document.getElementById('app'));
