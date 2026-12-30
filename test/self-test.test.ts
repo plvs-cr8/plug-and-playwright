@@ -1,17 +1,18 @@
 // The platform tests itself: runs the suite in self-test/ on throwaway copies, and checks that it leaves nothing out.
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { routes } from '../src/api.ts';
 import { createApp, type App } from '../src/app.ts';
 import { seedDemo } from '../src/demo.ts';
+import { readFeature } from '../src/feature.ts';
 import { BUILTINS } from '../src/library.ts';
 import { startSampleSite } from '../src/sample.ts';
 import { createServer } from '../src/server.ts';
-import { readElsewhere, readPhrase, readSelfTest, seedSelfTest, SUITE } from '../src/self-test.ts';
-import { executeSchema, type Run } from '../src/types.ts';
+import { readElsewhere, readPhrase, readSelfTest, readVariables, seedSelfTest, SUITE } from '../src/self-test.ts';
+import { executeSchema, type Run, type StepUse } from '../src/types.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'gwt-self-'));
 let app: App;
@@ -20,7 +21,7 @@ before(async () => {
   app = createApp(dir);
   site = await startSampleSite(createServer);
   seedDemo(app.store, site.origin);
-  seedSelfTest(app.store);
+  seedSelfTest(app.store, site.origin);
 });
 after(async () => {
   await app.runner.close();
@@ -29,9 +30,11 @@ after(async () => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
+const featureText = () => readdirSync(new URL('../self-test/', import.meta.url)).filter((f) => f.endsWith('.feature')).map((f) => readFileSync(new URL(`../self-test/${f}`, import.meta.url), 'utf8')).join('\n');
+
 let run: Run | undefined;
 test('the whole suite passes', { timeout: 240_000 }, async () => {
-  const started = app.runner.start(executeSchema.parse({ suites: [SUITE], variableSets: ['Corner Shop'], options: { workers: 4, timeoutMs: 20_000 } }));
+  const started = app.runner.start(executeSchema.parse({ suites: [SUITE], variableSets: [SUITE], options: { workers: 4, timeoutMs: 20_000 } }));
   await started.done;
   run = started.run;
   const failures = run.tests.filter((t) => t.status !== 'passed').map((t) => {
@@ -55,6 +58,9 @@ test('nothing is left out: every requirement, built-in step, API address and MCP
   assert.deepEqual([...covered, ...elsewhere].filter((id) => !known.includes(id)), [], 'requirements that do not exist');
   assert.deepEqual(elsewhere.filter((id) => covered.has(id)), [], 'listed in elsewhere.yaml, but covered');
 
+  const text = featureText() + JSON.stringify(readVariables(site.origin));
+  assert.deepEqual(readVariables(site.origin).variables.map((v) => v.name).filter((n) => !text.includes(`{{${n}}}`) && n !== 'BASE_URL'), [], 'variables nothing uses');
+
   const used = new Set<number>();
   const add = (uses: { stepId: number | string }[]) => uses.forEach((u) => { const def = app.store.step(u.stepId); used.add(def.id); add(def.steps ?? []); });
   add(app.store.suite(SUITE).tests.flatMap((id) => app.store.test(id).steps));
@@ -67,6 +73,21 @@ test('nothing is left out: every requirement, built-in step, API address and MCP
   assert.equal(site.reached.tools.size, 23, `MCP tools: ${[...site.reached.tools]}`);
 });
 
+test('selectors come from variables.json, which is loaded again at every start', () => {
+  const written = (uses: StepUse[], where: string) => uses.flatMap((u) => u.variables.filter((v) => 'value' in v && app.store.step(u.stepId).params.find((p) => p.name === v.param)?.types.includes('css')).map((v) => `${where}: ${JSON.stringify(v)}`));
+  const { steps } = readSelfTest();
+  assert.deepEqual([
+    ...app.store.suite(SUITE).tests.map((id) => app.store.test(id)).flatMap((t) => written(t.steps, t.name)),
+    ...steps.flatMap((s) => written(app.store.step(s.key).steps!, s.key)),
+  ], [], 'selectors in feature files');
+  assert.deepEqual([...featureText().matchAll(/type: css, value: (?!'\{\{).*/g)].map((m) => m[0]), [], 'selectors in request bodies');
+
+  const { id } = app.store.variableSets().find((s) => s.name === SUITE)!;
+  app.store.saveVariableSet({ name: SUITE, description: '', variables: [] }, id);
+  seedSelfTest(app.store, site.origin);
+  assert.equal(app.store.scopeVars(SUITE).length, readVariables(site.origin).variables.length);
+});
+
 test('phrases are read strictly', () => {
   const defs = [...BUILTINS.values()];
   assert.deepEqual(readPhrase('But I can see "a[title=\\"x\\"]" is "1"', defs), {
@@ -75,6 +96,20 @@ test('phrases are read strictly', () => {
   assert.deepEqual(readPhrase('When I enter "{{ORDER}}" into "#a"', defs).variables[0], { param: 'value', nameRef: 'ORDER' });
   assert.throws(() => readPhrase('When I juggle', defs), /No step reads/);
   assert.throws(() => readPhrase('I reload the page', defs), /must begin with/);
+});
+
+test('feature files are standard Gherkin', () => {
+  const read = (steps: string) => readFeature(`@a\nFeature: F\n  Background:\n    Given I reload the page\n\n  @b\n  Scenario Outline: Say <word>\n    About it.\n\n${steps}\n\n    Examples:\n      | word |\n      | hi   |\n      | bye  |\n`);
+  const found = read('    # a comment\n    When I enter "<word>" into "#a"\n    And I enter:\n      """\n      {a: "b\\d",\n        c: 1}\n      """');
+  assert.deepEqual(found.map((s) => [s.name, s.about, s.tags]), [['Say hi', 'About it.', ['a', 'b']], ['Say bye', 'About it.', ['a', 'b']]]);
+  assert.deepEqual(found[1].steps, ['Given I reload the page', 'When I enter "bye" into "#a"', 'And I enter "{a: \\"b\\\\d\\",\n  c: 1}"']);
+  assert.throws(() => read('    When I enter\n      | a |'), /Line \d+: tables under a step are not supported/);
+  assert.throws(() => read('    When I reload the page\n    Wehn I reload the page'), /Wehn/);
+  // Above the first step, the same mistake is a description to Gherkin.
+  const typo = join(dir, 'typo');
+  mkdirSync(typo);
+  writeFileSync(join(typo, 'a.feature'), 'Feature: F\n  Scenario: S\n    Givn I reload the page\n    When I reload the page\n');
+  assert.throws(() => readSelfTest(typo), /"Givn I reload the page" does not begin with/);
 });
 
 test('the console is only for pages of the sample site', async () => {

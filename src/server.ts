@@ -136,7 +136,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const [{ seedDemo }, { startSampleSite }, { seedSelfTest }] = await Promise.all([import('./demo.ts'), import('./sample.ts'), import('./self-test.ts')]);
     site = await startSampleSite(createServer, Number(process.env.GWT_DEMO_PORT ?? 4401));
     seedDemo(app.store, site.origin);
-    seedSelfTest(app.store);
+    seedSelfTest(app.store, site.origin);
     console.log(`Demo site:  ${site.origin}`);
   }
   const server = createServer(app, { localLogin });

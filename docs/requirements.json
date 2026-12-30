@@ -417,7 +417,7 @@
         {
           "id": "OPS-11",
           "title": "Test the platform with itself",
-          "detail": "A suite written in the platform's own steps covers its features on throwaway copies. It comes with the demo and runs on GitHub for every pull request."
+          "detail": "A suite of Gherkin feature files, written in the platform's own steps, covers its features on throwaway copies. It comes with the demo and runs on GitHub for every pull request."
         }
       ]
     }

@@ -182,6 +182,6 @@ Tests can open any address the server can reach, including internal ones. Give t
 
 `npm test` runs everything in a real browser, plus the API and MCP. `npm run typecheck` checks types. There is no build step.
 
-The platform also tests itself: the suite in [`self-test/`](self-test/README.md) uses its own steps to cover its features, on throwaway copies. `npm run self-test` runs only that. The demo includes it as the suite **Platform**, to run with the **Corner Shop** variables.
+The platform also tests itself: the suite in [`self-test/`](self-test/README.md) uses its own steps, written as standard `.feature` files, to cover its features, on throwaway copies. `npm run self-test` runs only that. The demo includes it as the suite **Platform**, to run with the variable set **Platform**.
 
 GitHub runs all of this for every pull request, on Linux and Windows ([`tests.yml`](.github/workflows/tests.yml)).

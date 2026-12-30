@@ -190,12 +190,19 @@ function RunPage({ query }) {
 }
 const ids = (q, k) => (q.get(k) ?? '').split(',').filter(Boolean).map(Number);
 function RunForm({ tests, suites, sets, query }) {
-  const [pick, setPick] = useState({ tests: ids(query, 'tests'), suites: ids(query, 'suites'), sets: sets.length === 1 ? [sets[0].id] : [] });
+  const testsIn = (p) => [...p.tests, ...p.suites.flatMap((s) => suites.find((x) => x.id === s)?.tests ?? [])];
+  const [pick, setPick] = useState(() => {
+    const p = { tests: ids(query, 'tests'), suites: ids(query, 'suites') };
+    const needs = testsIn(p).flatMap((t) => tests.find((x) => x.id === t)?.requiredVariables ?? []);
+    // Chosen for you only when there is no doubt. Staging and production may both fit, and that is not ours to guess.
+    const fit = needs.length ? sets.filter((s) => needs.every((n) => s.variables.some((v) => v.name === n))) : [];
+    return { ...p, sets: sets.length === 1 ? [sets[0].id] : fit.length === 1 ? [fit[0].id] : [] };
+  });
   const [extra, setExtra] = useState([]);
   const [options, setOptions] = useState({ browser: 'chromium', headless: true, timeoutMs: 10000, workers: 2, screenshots: 'failure' });
   const [state, setState] = useState({});
   const toggle = (k, id) => setPick((p) => ({ ...p, [k]: p[k].includes(id) ? p[k].filter((x) => x !== id) : [...p[k], id] }));
-  const chosen = new Set([...pick.tests, ...pick.suites.flatMap((s) => suites.find((x) => x.id === s)?.tests ?? [])]);
+  const chosen = new Set(testsIn(pick));
   const have = new Set([...pick.sets.flatMap((s) => sets.find((x) => x.id === s).variables.map((v) => v.name)), ...extra.map((v) => v.name)]);
   const missing = [...new Set([...chosen].flatMap((t) => tests.find((x) => x.id === t)?.requiredVariables ?? []))].filter((n) => !have.has(n));
   const name = (list, i) => list.find((x) => x.id === i)?.name;

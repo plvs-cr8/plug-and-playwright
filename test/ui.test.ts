@@ -72,6 +72,21 @@ test('nothing is asked without changes or after saving', async () => {
   assert.equal(await dialog().count(), 0);
 });
 
+test('a run picks the variable set for you only when exactly one has everything', async () => {
+  const chosen = async () => {
+    await page.goto(`${t.url}/#/suites`);
+    await page.reload();
+    await page.locator('li', { hasText: 'Smoke' }).locator('a.button').click();
+    await heading('Run tests');
+    return page.locator('section', { hasText: 'Variable sets' }).locator('label:has(input:checked)').allInnerTexts();
+  };
+  await t.call('POST', '/api/variable-sets', { name: 'Partial', variables: [{ name: 'BASE_URL', type: 'string', value: 'http://localhost' }] });
+  assert.deepEqual(await chosen(), ['Corner Shop']);
+  const shop = (await t.call('GET', '/api/variable-sets/Corner%20Shop')).body;
+  await t.call('POST', '/api/variable-sets', { name: 'Second environment', variables: shop.variables.map((v: { name: string }) => ({ name: v.name, type: 'string', value: 'x' })) });
+  assert.deepEqual(await chosen(), []);
+});
+
 test('signing out and deleting ask in the same way', async () => {
   await name().fill('Changed');
   await page.getByRole('button', { name: 'Sign out' }).click();
