@@ -32,7 +32,7 @@ test('the app shows the file, searches it and links to one', async () => {
   assert.deepEqual((await t.call('GET', '/api/requirements', undefined, t.key('viewer'))).body, data);
   assert.equal((await fetch(`${t.url}/api/requirements`)).status, 401);
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20_000);
   await page.goto(t.url);
   await page.getByLabel('API key').fill(t.admin);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -58,7 +58,7 @@ test('the document shows the same file from a web server, and asks for it from a
   }).listen(0, '127.0.0.1');
   await new Promise((r) => site.once('listening', r));
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   try {

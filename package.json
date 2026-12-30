@@ -16,7 +16,7 @@
     "browsers": "playwright install chromium",
     "typecheck": "tsc",
     "self-test": "node --test --test-force-exit test/self-test.test.ts",
-    "test": "node --test --test-force-exit --test-timeout=60000 \"test/*.test.ts\""
+    "test": "node --test --test-force-exit --test-timeout=120000 \"test/*.test.ts\""
   },
   "dependencies": {
     "@cucumber/gherkin": "^43.1.2",

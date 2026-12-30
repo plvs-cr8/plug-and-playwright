@@ -46,7 +46,7 @@ Feature: Running tests and reading the results
     Given I navigate to "/fresh"
     When I send "POST" to "/api/execute" as "runner" with:
       """
-      {name: Wrong heading, wait: true, variableSets: [Corner Shop], options: {timeoutMs: 500},
+      {name: Wrong heading, wait: true, variableSets: [Corner Shop], options: {timeoutMs: 5000},
         test: [{stepId: navigate, variables: [{type: string, value: /login}]},
         {stepId: text_is, variables: [{type: css, value: '{{HEADING}}'}, {type: string, value: Welcome}]},
         {stepId: click, variables: [{type: css, value: '{{SHOP_SIGN_IN}}'}]}]}
@@ -116,6 +116,6 @@ Feature: Running tests and reading the results
     And the page does not show the text "{{PASSWORD_START}}"
     When I send "POST" to "/api/inspect" as "runner" with:
       """
-      {url: /login, variableSets: [Corner Shop], options: {timeoutMs: 500}, steps: [{stepId: click, variables: [{type: css, value: '{{MISSING_ELEMENT}}'}]}]}
+      {url: /login, variableSets: [Corner Shop], options: {timeoutMs: 5000}, steps: [{stepId: click, variables: [{type: css, value: '{{MISSING_ELEMENT}}'}]}]}
       """
     Then the answer is "200" and shows "so this is the page it failed on"

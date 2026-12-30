@@ -26,7 +26,7 @@ test('write a test, put it in a suite, run it and look at the result', async () 
   const saved = await call(c, 'save_test', { test: { name: 'By MCP', suites: ['Smoke'], steps: [step('navigate', str('/login')), step('text_is', css('h1'), str('Sign out'))] } });
   assert.equal(saved.error, false, saved.text);
   assert.deepEqual(saved.json().requiredVariables, ['BASE_URL']);
-  const ran = (await call(c, 'execute', { tests: ['By MCP'], suites: ['Smoke'], variableSets: ['Corner Shop'], options: { timeoutMs: 1000 } })).json();
+  const ran = (await call(c, 'execute', { tests: ['By MCP'], suites: ['Smoke'], variableSets: ['Corner Shop'], options: { timeoutMs: 5000 } })).json();
   assert.deepEqual(ran.totals, { total: 5, passed: 4, failed: 1 }, JSON.stringify(ran));
   assert.match(ran.tests[0].steps[1], /\[failed\] Then I can see "h1" is "Sign out" — Expected "Sign out", but it was "Sign in"/);
   assert.equal((await call(c, 'get_run', { runId: ran.runId })).json().tests[1].steps.length, 5);

@@ -67,7 +67,7 @@ test('checks fail when they should', async () => {
     [step('click', css('#nope')), /Timeout/i], [step('switch_tab', num(3)), /at least 3/], [step('dialog_said', str('x')), /no dialog/],
   ] as const;
   const r = await t.call('POST', '/api/execute', {
-    variableSets: ['Corner Shop'], tests: cases.map(([s], i) => ({ name: `case ${i}`, steps: [step('navigate', str('/login')), s] })), options: { timeoutMs: 700, workers: 4, screenshots: 'off' }, wait: true,
+    variableSets: ['Corner Shop'], tests: cases.map(([s], i) => ({ name: `case ${i}`, steps: [step('navigate', str('/login')), s] })), options: { timeoutMs: 5000, workers: 4, screenshots: 'off' }, wait: true,
   });
   assert.equal(r.status, 200, r.text);
   cases.forEach(([s, want], i) => assert.match(r.body.tests[i].steps[1].error ?? 'it passed', want, String(s.stepId)));

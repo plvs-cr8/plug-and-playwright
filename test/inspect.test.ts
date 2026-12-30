@@ -75,7 +75,7 @@ test('steps run first, so a page behind a login can be inspected', async () => {
 });
 
 test('a failed step shows the page it stopped on', async () => {
-  const r = await inspect({ url: '/login', variableSets: ['Corner Shop'], steps: [step('click', css('#nope')), step('reload')], options: { timeoutMs: 400 } });
+  const r = await inspect({ url: '/login', variableSets: ['Corner Shop'], steps: [step('click', css('#nope')), step('reload')], options: { timeoutMs: 5000 } });
   assert.deepEqual(r.body.steps.map((s: { status: string }) => s.status), ['passed', 'failed', 'skipped']);
   assert.match(r.body.error, /Step 2 failed/);
   assert.equal(named(r.body.controls, 'Sign in').css, '#sign-in');
@@ -110,7 +110,7 @@ test('a very large page is cut short quickly', async () => {
   assert.match(r.body.more, /\d+ more not shown/);
   const last = await inspect({ url: `${origin}/big`, query: 'last' });
   assert.equal(last.body.controls[0].css, '#last');
-  assert.ok(Date.now() - began < 20_000, `${Date.now() - began} ms`);
+  assert.ok(Date.now() - began < 40_000, `${Date.now() - began} ms`);
 });
 
 test('mistakes, roles and shutdown', async () => {

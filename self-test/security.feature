@@ -28,7 +28,7 @@ Feature: Secrets, keys and roles
       """
     And I send "POST" to "/api/execute" as "runner" with:
       """
-      {wait: true, variableSets: [Corner Shop], options: {timeoutMs: 500}, test: [{stepId: navigate, variables: [{type: string, value: /login}]},
+      {wait: true, variableSets: [Corner Shop], options: {timeoutMs: 5000}, test: [{stepId: navigate, variables: [{type: string, value: /login}]},
         {stepId: fill, variables: [{nameRef: KEY}, {type: css, value: '{{SHOP_EMAIL}}'}]}, {stepId: text_is, variables: [{type: css, value: '{{SHOP_EMAIL}}'}, {type: string, value: nope}]}]}
       """
     Then the answer is "200" and shows "it was \"••••••\""

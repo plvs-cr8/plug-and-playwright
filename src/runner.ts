@@ -256,15 +256,13 @@ export class Runner {
     };
     try {
       await Promise.all(Array.from({ length: Math.min(run.options.workers, jobs.length) }, worker));
-      if (signal.aborted) {
-        for (const t of run.tests) if (t.status === 'pending' || t.status === 'running') this.#stop(t);
-        run.status = 'cancelled';
-      } else run.status = run.totals.failed ? 'failed' : 'passed';
+      run.status = signal.aborted ? 'cancelled' : run.totals.failed ? 'failed' : 'passed';
     } catch (e) {
-      run.status = 'error';
-      run.error = redactor.clean(cleanError(e));
-      for (const t of run.tests) if (t.status === 'pending' || t.status === 'running') this.#stop(t);
+      // Cancelling can itself make the browser fail, and that is not a problem to report.
+      run.status = signal.aborted ? 'cancelled' : 'error';
+      if (!signal.aborted) run.error = redactor.clean(cleanError(e));
     } finally {
+      for (const t of run.tests) if (t.status === 'pending' || t.status === 'running') this.#stop(t);
       run.finishedAt = new Date().toISOString();
       this.#save(run);
       await (await launching?.catch(() => undefined))?.close().catch(() => {});
