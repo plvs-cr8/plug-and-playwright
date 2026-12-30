@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" font-family="Segoe UI, system-ui, sans-serif" font-size="15" fill="#1b2027" role="img" aria-label="The web UI, the REST API and the MCP server share one server, which stores everything and runs the tests in real browsers with Playwright">
+  <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8z" fill="#59626f"/></marker></defs>
+  <rect width="960" height="330" rx="12" fill="#f4f5f7"/>
+  <g stroke="#59626f" stroke-width="1.5" fill="none" marker-end="url(#a)"><path d="M250 71H348"/><path d="M250 165H348"/><path d="M250 259H348"/><path d="M620 165H718"/></g>
+  <g fill="#fff" stroke="#d9dde3" stroke-width="1.5"><rect x="30" y="36" width="220" height="70" rx="8"/><rect x="30" y="130" width="220" height="70" rx="8"/><rect x="30" y="224" width="220" height="70" rx="8"/><rect x="720" y="120" width="210" height="90" rx="8"/></g>
+  <rect x="350" y="36" width="270" height="258" rx="8" fill="#1b2027"/>
+  <g font-weight="600"><text x="48" y="66">Web UI</text><text x="48" y="160">REST API</text><text x="48" y="254">MCP server</text><text x="738" y="152">Playwright</text></g>
+  <g fill="#59626f" font-size="14"><text x="48" y="89">People, in a browser</text><text x="48" y="183">Scripts and build servers</text><text x="48" y="277">Claude and other AI clients</text><text x="738" y="175">Runs the steps in a real</text><text x="738" y="194">browser on your site</text></g>
+  <g fill="#fff"><text x="372" y="68" font-weight="600">One server</text><g font-size="14" fill="#d5d9e0"><text x="372" y="102">Steps, tests and suites</text><text x="372" y="130">Variables, with secrets encrypted</text><text x="372" y="158">Results and screenshots</text><text x="372" y="186">Keys and roles</text><text x="372" y="214">Design tokens</text></g><path d="M372 236H598" stroke="#59626f"/><text x="372" y="266" font-size="14" fill="#ffd23f">Checks each request, then runs it</text></g>
+</svg>
