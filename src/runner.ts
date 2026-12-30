@@ -290,9 +290,10 @@ export class Runner {
     // A context is a clean profile: no cookies or storage carried over from another test.
     const context = await browser.newContext({ viewport: run.options.viewport });
     const stop = () => void context.close().catch(() => {});
-    signal.addEventListener('abort', stop, { once: true });
     try {
       const c = await this.#stepContext(context, run.options.timeoutMs, scope, redactor);
+      // Only now: closing a context while its first page is opening can leave both waiting forever.
+      signal.addEventListener('abort', stop, { once: true });
       let failed = false;
       for (const [i, use] of job.steps.entries()) {
         const step = result.steps[i];

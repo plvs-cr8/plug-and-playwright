@@ -1,0 +1,96 @@
+# Secrets, keys and roles.
+tests:
+  - name: A secret is never shown and only works on its own sites
+    covers: [SEC-02, SEC-03, SEC-04]
+    steps: |
+      Given I navigate to "/fresh"
+      When I send "GET" to "/api/variable-sets/Corner%20Shop" as "admin"
+      Then the answer is "200" and shows "hasValue: true"
+      And the page does not show the text "correct horse"
+      When I send "PUT" to "/api/variable-sets/Corner%20Shop/variables" as "editor" with "{name: KEY, type: secret, value: top-secret-1, allowedOrigins: ['https://elsewhere.example']}"
+      Then the answer is "200"
+      When I send "PUT" to "/api/variable-sets/Corner%20Shop/variables" as "editor" with "{name: KEY, type: secret, allowedOrigins: ['{{BASE_URL}}']}"
+      Then the answer is "422" and shows "enter the secret again"
+      When I send "POST" to "/api/execute" as "runner" with "{wait: true, variableSets: [Corner Shop], test: [{stepId: navigate, variables: [{type: string, value: /login}]},
+        {stepId: fill, variables: [{nameRef: KEY}, {type: css, value: '#email'}]}]}"
+      Then the answer is "200" and shows "This secret may not be used on"
+      When I send "PUT" to "/api/variable-sets/Corner%20Shop/variables" as "editor" with "{name: KEY, type: secret, value: top-secret-1, allowedOrigins: ['{{BASE_URL}}']}"
+      And I send "POST" to "/api/execute" as "runner" with "{wait: true, variableSets: [Corner Shop], options: {timeoutMs: 500}, test: [{stepId: navigate, variables: [{type: string, value: /login}]},
+        {stepId: fill, variables: [{nameRef: KEY}, {type: css, value: '#email'}]}, {stepId: text_is, variables: [{type: css, value: '#email'}, {type: string, value: nope}]}]}"
+      Then the answer is "200" and shows "it was \"••••••\""
+      And the page does not show the text "top-secret-1"
+  - name: Secrets can come from the server environment
+    covers: [SEC-06]
+    steps: |
+      Given I navigate to "/fresh"
+      When I send "POST" to "/api/variable-sets" as "editor" with "{name: Not a secret, variables: [{name: A, type: secret, source: env, value: PATH}]}"
+      Then the answer is "400" and shows "must be named GWT_SECRET_"
+      When I send "POST" to "/api/variable-sets" as "editor" with "{name: Environment, variables: [{name: PASSWORD, type: secret, source: env, value: GWT_SECRET_SAMPLE_SHOP}]}"
+      Then the answer is "201" and shows "allowedOrigins: - {{BASE_URL}}"
+      When I send "POST" to "/api/execute" as "runner" with "{wait: true, variableSets: [Corner Shop, Environment], tests: [Reviews load on request]}"
+      Then the answer is "200" and shows "status: passed"
+  - name: Keys carry a role, are shown once, and can be revoked
+    covers: [SEC-08, SEC-09, SEC-10]
+    steps: |
+      Given I navigate to "/fresh?sign-in=key"
+      Then I can see "main, .signin" contains "Sign in with an API key"
+      When I enter "wrong" into "[name=key]"
+      And I click the button named "Sign in"
+      Then I can see "[role=alert]" is "This API key is not valid"
+      When I send "POST" to "/api/keys" as "admin" with "{name: Reader, role: viewer}"
+      Then the answer is "201"
+      When I remember the text of "[data-field=token]" as "KEY"
+      And I remember the text of "[data-field=id]" as "KEY_ID"
+      And I send "GET" to "/api/keys" as "admin"
+      Then the answer is "200" and shows "name: Reader"
+      And the page does not show the text "{{KEY}}"
+      When I open the platform at "tests"
+      And I enter "{{KEY}}" into "[name=key]"
+      And I click the button named "Sign in"
+      Then I can see "nav" contains "Reader (viewer)"
+      And I cannot see "a:has-text('New test')"
+      And I cannot see "nav a:has-text('Access')"
+      And I cannot see "#settings"
+      When I send "DELETE" to "/api/keys/{{KEY_ID}}" as "admin"
+      Then the answer is "204"
+      When I open the platform at "tests"
+      Then I can see "[name=key]"
+      And I cannot see "nav"
+  - name: Create and revoke a key on the Access page, and sign out
+    covers: [SEC-09, OPS-04, WEB-01]
+    steps: |
+      Given I navigate to "/fresh"
+      When I enter "admin" into "[name=username]"
+      And I enter "wrong" into "[name=password]"
+      And I click the button named "Sign in"
+      Then I can see "[role=alert]" is "The username or password is wrong"
+      When I enter "admin" into "[name=password]"
+      And I click the button named "Sign in"
+      And I click the link named "Access"
+      And I enter "Build server" into "[aria-label='Key name']"
+      And I choose "Runner: also run tests" from "[aria-label=Role]"
+      And I click the button named "Create key"
+      Then I can see ".notice.ok code" matches the pattern "^gwt_[\\w-]{43}$"
+      When I click on "li:has-text('Build server') button"
+      And I click on "[role=alertdialog] .danger"
+      Then I cannot see "li:has-text('Build server')"
+      When I click the button named "Sign out"
+      Then I can see "[name=password]"
+  - name: Each role can do its own work and no more
+    covers: [SEC-08]
+    steps: |
+      Given I navigate to "/fresh"
+      When I send "GET" to "/api/health" as "nobody"
+      Then the answer is "200" and shows "ok: true"
+      When I send "GET" to "/api/tests" as "nobody"
+      Then the answer is "401"
+      When I send "GET" to "/api/session" as "viewer"
+      Then the answer is "200" and shows "role: viewer"
+      When I send "POST" to "/api/execute" as "viewer" with "{suites: [Smoke]}"
+      Then the answer is "403" and shows "needs the runner role"
+      When I send "POST" to "/api/suites" as "runner" with "{name: No}"
+      Then the answer is "403" and shows "needs the editor role"
+      When I send "GET" to "/api/keys" as "editor"
+      Then the answer is "403" and shows "needs the admin role"
+      When I send "PUT" to "/api/design-tokens/site" as "editor" with "{library: plug-and-playwright}"
+      Then the answer is "403"

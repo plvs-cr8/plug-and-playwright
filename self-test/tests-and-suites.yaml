@@ -1,0 +1,120 @@
+# Writing tests, suites and steps in the web UI.
+tests:
+  - name: Write a test, put it in a suite and run it
+    covers: [STP-01, STP-03, STP-04, TST-01, TST-02, WEB-01, WEB-02, WEB-04, RES-01, OPS-01, OPS-04, OPS-10]
+    steps: |
+      Given I am signed in to a fresh platform
+      Then there are "4" of "main .rows li"
+      When I click the link named "New test"
+      And I enter "Written in the browser" into ".field:has-text('Name') input"
+      And I add the step "navigate"
+      And I enter "/login" into "[aria-label=url]"
+      And I add the step "text_is"
+      And I enter "h1" into "[aria-label=target]"
+      And I enter "Sign in" into "[aria-label=expected]"
+      And I choose "But" from "[aria-label='Keyword of step 2']"
+      And I tick ".checks label:has-text('Smoke') input"
+      And I click the button named "Save test"
+      And I wait until "h1" contains "Written in the browser"
+      Then the page shows the text "A run must supply: BASE_URL"
+      And I can see ".step .t-css small" is "css"
+      When I open the platform at "suites"
+      Then the page shows the text "5 tests"
+      When I open the platform at "tests"
+      And I click the link named "Written in the browser"
+      And I click on ".head a:has-text('Run')"
+      Then I can see "pre" contains "Written in the browser"
+      And I can see "pre" contains "Corner Shop"
+      When I click the button named "Run 1 test"
+      Then I can see ".head .status" contains "Passed"
+      And I can see ".head" contains "1 of 1 passed"
+      And I can see ".done-step:nth-of-type(2) .kw" is "But"
+  - name: Problems in a saved test are shown and can be fixed
+    covers: [TST-03]
+    steps: |
+      Given I am signed in to a fresh platform
+      When I click the link named "New test"
+      And I enter "Unfinished" into ".field:has-text('Name') input"
+      And I add the step "navigate"
+      And I enter "/login" into "[aria-label=url]"
+      And I add the step "click on"
+      And I click the button named "Save test"
+      And I wait until "h1" contains "Unfinished"
+      Then I can see ".issue" contains "needs a value for \"target\""
+      When I open the platform at "tests"
+      Then I can see "li:has-text('Unfinished') .status" contains "1 problem"
+      When I click the link named "Unfinished"
+      And I click on ".step:nth-of-type(2) .tok"
+      And I enter "#sign-in" into "[aria-label=target]"
+      And I click the button named "Save test"
+      Then I can see ".notice.ok" is "Saved"
+      And I cannot see ".issue"
+  - name: Order the tests of a suite, run it, and delete it
+    covers: [TST-02, RUN-04, WEB-03]
+    steps: |
+      Given I am signed in to a fresh platform
+      When I click the link named "Suites"
+      And I click the link named "New suite"
+      And I enter "Two checks" into ".field:has-text('Name') input"
+      And I choose "Reviews load on request" from "[aria-label='Add a test']"
+      And I choose "A wrong password is refused" from "[aria-label='Add a test']"
+      And I click the button named "Move A wrong password is refused up"
+      And I click the button named "Save suite"
+      And I wait until "h1" contains "Two checks"
+      Then I can see "main .rows li:first-child" contains "A wrong password is refused"
+      When I click on ".head a:has-text('Run')"
+      And I click the button named "Run 2 tests"
+      Then I can see ".head" contains "2 of 2 passed"
+      When I open the platform at "suites"
+      And I click the link named "Two checks"
+      And I click the button named "Remove Reviews load on request"
+      And I click the button named "Save suite"
+      Then I can see ".notice.ok" is "Saved"
+      When I click the button named "Delete"
+      Then I can see "[role=alertdialog]" contains "This cannot be undone."
+      When I click on "[role=alertdialog] .danger"
+      And I wait until "h1" contains "Suites"
+      Then the page does not show the text "Two checks"
+      When I open the platform at "tests"
+      Then there are "4" of "main .rows li"
+      When I enter "reviews" into "[aria-label='Find a test']"
+      Then there are "1" of "main .rows li"
+  - name: Build a step from others, use it, and keep it while it is used
+    covers: [STP-05, STP-07]
+    steps: |
+      Given I am signed in to a fresh platform
+      When I click the link named "Steps"
+      And I click the link named "New step"
+      And I enter "I look for \"<term:string>\"" into ".field:has-text('Phrase') input"
+      And I enter "look_for" into ".field:has-text('Key') input"
+      And I add the step "page_contains"
+      And I choose "Variable" from "[aria-label='Where text comes from']"
+      And I enter "term" into "[aria-label='Variable for text']"
+      And I click the button named "Save step"
+      And I wait until "h1" contains "look_for"
+      And I send "POST" to "/api/tests" as "editor" with "{name: Uses my step, steps: [
+        {stepId: navigate, variables: [{type: string, value: /login}]}, {stepId: look_for, variables: [{type: string, value: Password}]}]}"
+      Then the answer is "201"
+      When I send "POST" to "/api/execute" as "runner" with "{tests: [Uses my step], variableSets: [Corner Shop], wait: true}"
+      Then the answer is "200" and shows "status: passed"
+      When I open the platform at "steps"
+      And I enter "look for" into "[aria-label='Search steps']"
+      And I click the link named "Edit"
+      And I click the button named "Delete"
+      And I click on "[role=alertdialog] .danger"
+      Then I can see "[role=alert]" contains "This step is used by test \"Uses my step\""
+  - name: Unsaved changes are never lost without asking
+    covers: [WEB-03]
+    steps: |
+      Given I am signed in to a fresh platform
+      When I click the link named "Reviews load on request"
+      And I enter "Changed" into ".field:has-text('Name') input"
+      And I click the link named "Suites"
+      Then I can see "[role=alertdialog]" contains "Leave without saving?"
+      When I click the button named "Keep editing"
+      Then I can see ".field:has-text('Name') input" is "Changed"
+      When I click the link named "Suites"
+      And I click the button named "Leave without saving"
+      Then I can see "h1" is "Suites"
+      When I go back
+      Then I can see "h1" is "Reviews load on request"

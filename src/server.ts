@@ -131,10 +131,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   else if (!app.keys.list().length) {
     console.log(`\nFirst start. Your admin key, shown only once:\n\n  ${app.keys.create('First admin', 'admin').token}\n\nLost it? Run: npm run key\n`);
   }
+  let site: { origin: string; close: () => Promise<void> } | undefined;
   if (demo) {
-    const { startDemoSite, seedDemo } = await import('./demo.ts');
-    const site = await startDemoSite(Number(process.env.GWT_DEMO_PORT ?? 4401));
+    const [{ seedDemo }, { startSampleSite }, { seedSelfTest }] = await Promise.all([import('./demo.ts'), import('./sample.ts'), import('./self-test.ts')]);
+    site = await startSampleSite(createServer, Number(process.env.GWT_DEMO_PORT ?? 4401));
     seedDemo(app.store, site.origin);
+    seedSelfTest(app.store);
     console.log(`Demo site:  ${site.origin}`);
   }
   const server = createServer(app, { localLogin });
@@ -147,6 +149,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       closing = true;
       await app.runner.close();
       await server.close();
+      await site?.close();
       process.exit(0);
     });
   }

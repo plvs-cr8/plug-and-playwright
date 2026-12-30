@@ -127,7 +127,7 @@ test('the page previews an edit, guards it, and saves it for everybody', async (
   await inkIs(page, plain);
   await page.getByRole('button', { name: 'Undo change' }).click();
   await page.getByText('Unsaved changes').waitFor({ state: 'detached' });
-  assert.equal(await value.inputValue(), '#1b2027');
+  await page.waitForFunction(() => (document.getElementById('dt-value') as HTMLInputElement).value === '#1b2027');
   await page.getByLabel('Preview on this page').check();
   await value.fill('#123456');
   await inkIs(page, 'rgb(18, 52, 86)');

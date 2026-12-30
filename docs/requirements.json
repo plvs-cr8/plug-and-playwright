@@ -413,6 +413,11 @@
           "id": "OPS-10",
           "title": "Provide a demo mode",
           "detail": "An example shop comes with four tests, a suite and a variable set."
+        },
+        {
+          "id": "OPS-11",
+          "title": "Test the platform with itself",
+          "detail": "A suite written in the platform's own steps covers its features on throwaway copies. It comes with the demo and runs on GitHub for every pull request."
         }
       ]
     }

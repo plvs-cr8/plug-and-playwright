@@ -15,6 +15,7 @@
     "key": "node src/create-key.ts",
     "browsers": "playwright install chromium",
     "typecheck": "tsc",
+    "self-test": "node --test --test-force-exit test/self-test.test.ts",
     "test": "node --test --test-force-exit --test-timeout=60000 \"test/*.test.ts\""
   },
   "dependencies": {
